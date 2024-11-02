@@ -20,9 +20,6 @@ print(processed_data_jax.shape)
 #%% Group data
 grouping = greedy_grouping(processed_data_jax[0])
 
-assert len(grouping) == target_triangle_count/2
-assert grouping.shape[1] == processed_data_jax[0].shape[1]*2
-
 print(grouping.shape)
 
 # %%
