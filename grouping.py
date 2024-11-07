@@ -4,6 +4,18 @@ from jax import ops
 import numpy as np
 from preprocessing import process_folder, load_processed_data
 
+def split_and_reshape(x):
+    """Split each group in the batch and reshape the tensor."""
+    batch_size, number_groups, features = x.shape  # Assuming x is of shape [batch_size, number_groups, features]
+
+    # Check that features are divisible by 2 to facilitate splitting
+    assert features % 2 == 0, "Features must be even to split evenly."
+
+    # Reshape to introduce the new groups
+    x = x.reshape(batch_size, number_groups * 2, features // 2)  # Reshape to [batch_size, number_groups * 2, features // 2]
+
+    return x
+
 def greedy_grouping(points):
     """ Group triangles by greedyly choosing the closest triangle for each unpaired triangle. O(n²)"""
     # n_points = points.shape[0]
@@ -38,7 +50,7 @@ def greedy_grouping(points):
     #     paired_mask = paired_mask.at[j].set(True)
 
     # return jnp.array(pairs)
-
+    print(points.shape)
     groups, features = points.shape
     return points.reshape(groups // 2, features * 2)
     
