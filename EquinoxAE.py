@@ -6,14 +6,17 @@ import equinox as eqx
 from jax import random, vmap
 
 from grouping import greedy_grouping, split_and_reshape
+from preprocessing import load_processed_data
 
 # %% Variables
 
+DEBUG = False
+
 LEARNING_RATE = 0.0001
-BATCH_SIZE = 4
+BATCH_SIZE = 16
 GROUPS = 64
 FEATURES = 9
-EPOCHS = 2
+EPOCHS = 100
 NUMBER_BINS = 256
 
 # Adjusted dimensions based on grouping functions
@@ -25,6 +28,10 @@ DECODER_INPUT_DIMS = [2048, 1024, 512, 256, 128, 64]
 DECODER_OUTPUT_DIMS = [2048, 1024, 512, 256, 128, 18]
 
 # %% Define MLP, Encoder, Decoder, and Autoencoder with Equinox
+
+def debug(*args):
+    if DEBUG:
+        print(str(args))
 
 class MLP(eqx.Module):
     layers: list
@@ -68,12 +75,15 @@ class Encoder(eqx.Module):
         def apply_layers(x_sample):
             # x_sample is of shape (groups, features)
             for layer in self.layers:
+                debug("Before grouping: ",x_sample.shape)
                 x_sample = layer.func(x_sample)  # Should output (groups', features')
+                debug("After grouping: ",x_sample.shape)
                 x_sample = vmap(layer.mlp)(x_sample)  # Apply MLP to each group
             return x_sample
 
         # Apply the layers using vmap over the batch dimension
         x = vmap(apply_layers)(x)
+        debug("Encoder done")
         return x
 
 class DecoderLayer(eqx.Module):
@@ -96,16 +106,22 @@ class Decoder(eqx.Module):
             self.layers.append(layer)
 
     def __call__(self, x):
+
+        debug("Decoder start")
+
         # x is of shape (batch_size, groups, features)
         def apply_layers(x_sample):
             # x_sample is of shape (groups, features)
             for layer in self.layers:
                 x_sample = vmap(layer.mlp)(x_sample)  # Apply MLP to each group
+                debug("Before splitting: ", x_sample.shape)
                 x_sample = layer.func(x_sample)  # Should output (groups', features')
+                debug("After splitting: ", x_sample.shape)
             return x_sample
 
         # Apply the layers using vmap over the batch dimension
         x = vmap(apply_layers)(x)
+        debug("Decoder done")
         return x
 
 class Autoencoder(eqx.Module):
@@ -139,6 +155,7 @@ def mse_loss(logits, labels):
 def loss_fn(model, x):
     """Compute the forward pass and loss."""
     logits = model(x)
+    debug("completed pass")
     return mse_loss(logits, x)
 
 def train_step(model, x, optimizer, opt_state):
@@ -171,7 +188,6 @@ def train(data, model, key):
 
             # Perform a single training step
             batch_loss, model, opt_state = train_step(model, batch, optimizer, opt_state)
-            print("Batch loss:", batch_loss)
             epoch_loss += batch_loss
 
         # Compute average loss for the epoch
@@ -184,11 +200,10 @@ key = random.PRNGKey(0)
 # Initialize the autoencoder
 model = Autoencoder(key=key)
 
-# Mockup data for testing (replace with actual data)
-processed_data_jax = jax.random.normal(
-    key, (BATCH_SIZE, GROUPS, FEATURES)
-)  # Mock data with shape (BATCH_SIZE, GROUPS, FEATURES)
+output_folder = 'PreprocessedModels'
+processed_data = load_processed_data(output_folder, target_triangles=64)
+
+processed_data_jax = jnp.array(processed_data)
 
 # Run training
 train(processed_data_jax, model, key)
-# %%
