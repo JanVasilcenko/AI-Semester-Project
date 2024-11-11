@@ -9,7 +9,7 @@ import equinox as eqx
 from jax import random, vmap
 
 from grouping import greedy_grouping, split_and_reshape
-from preprocessing import load_processed_data
+from preprocessing import load_processed_data, process_folder
 from VisualizeOBJ import visualize_triangle_soup
 
 import warnings
@@ -210,7 +210,14 @@ key = random.PRNGKey(0)
 # Initialize the autoencoder
 model = Autoencoder(key=key)
 
-output_folder = 'Models/PreprocessedTreeModels'
+label = "Chairs"
+input_folder = "Models/" + label + "/Models"
+output_folder = "Models/" + label + "/PreprocessedModels"
+target_triangle_count = 64
+bins = 256
+
+process_folder(input_folder, output_folder, target_triangles=target_triangle_count, num_bins=bins)
+
 processed_data = load_processed_data(output_folder, target_triangles=64)
 
 processed_data_jax = jnp.array(processed_data)
@@ -222,7 +229,6 @@ model = train(jnp.array(processed_data_jax), model, key)
 logits = model(processed_data_jax)
 
 #%% visualize
-output_folder = 'Models\PreprocessedTreeModels'
 processed_data = load_processed_data(output_folder, target_triangles=64)
 
 processed_data_jax = jnp.array(processed_data)

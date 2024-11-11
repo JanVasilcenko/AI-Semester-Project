@@ -10,8 +10,9 @@ import numpy as np
 # input_folder = 'Models/OriginalModels'
 # output_folder = 'Models/PreprocessedModels'
 
-input_folder = 'Models\TreeModels'
-output_folder = 'Models\PreprocessedTreeModels'
+label = "Guns"
+input_folder = "Models/" + label + "/Models"
+output_folder = "Models/" + label + "/PreprocessedModels"
 
 target_triangle_count = 64
 bins = 256
