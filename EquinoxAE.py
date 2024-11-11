@@ -1,26 +1,29 @@
 # %% Imports
+import os
+import time
 import jax
 import jax.numpy as jnp
 import numpy as np
 import optax
 import equinox as eqx
 from jax import random, vmap
-import trimesh
 
 from grouping import greedy_grouping, split_and_reshape
 from preprocessing import load_processed_data
-from postprocessing import triangle_soup_to_obj
-from VisualizeOBJ import visualize_obj
+from VisualizeOBJ import visualize_triangle_soup
+
+import warnings
+warnings.filterwarnings("ignore")
 
 # %% Variables
 
 DEBUG = False
 
-LEARNING_RATE = 0.00001
+LEARNING_RATE = 0.0001
 BATCH_SIZE = 16
 GROUPS = 64
 FEATURES = 9
-EPOCHS = 200
+EPOCHS = 1
 NUMBER_BINS = 256
 
 # Adjusted dimensions based on grouping functions
@@ -205,9 +208,9 @@ def train(data, model, key):
 key = random.PRNGKey(0)
 
 # Initialize the autoencoder
-# model = Autoencoder(key=key)
+model = Autoencoder(key=key)
 
-output_folder = 'PreprocessedModels'
+output_folder = 'Models/PreprocessedTreeModels'
 processed_data = load_processed_data(output_folder, target_triangles=64)
 
 processed_data_jax = jnp.array(processed_data)
@@ -216,43 +219,20 @@ processed_data_jax = jnp.array(processed_data)
 model = train(jnp.array(processed_data_jax), model, key)
 
 # %% forward pass
-
 logits = model(processed_data_jax)
-labels = processed_data_jax
-
-print("Loss after learning: ", mse_loss(logits, labels))
-# logits = model(processed_data_jax[0:1])
-
 
 #%% visualize
-def triangle_soup_to_obj_trimesh(triangles, filename):
-    vertices, faces = triangles_to_vertices_faces(triangles)
-    mesh = trimesh.Trimesh(vertices=vertices, faces=faces)
-    mesh.export(filename)
+output_folder = 'Models\PreprocessedTreeModels'
+processed_data = load_processed_data(output_folder, target_triangles=64)
 
-def triangles_to_vertices_faces(triangles):
-    all_vertices = triangles.reshape(-1, 3)
-    vertices, indices = np.unique(all_vertices, axis=0, return_inverse=True)
-    faces = indices.reshape(-1, 3)
-    return vertices, faces
+processed_data_jax = jnp.array(processed_data)
 
-for i in range(10):
+for i, filename in enumerate(os.listdir(output_folder)):
 
-    triangles_flat = np.array(logits[i])
-    triangles = triangles_flat.reshape(-1, 3, 3)
-    triangle_soup_to_obj_trimesh(triangles, 'output.obj')
-
-    visualize_obj("output.obj")
-
-    triangles_flat = np.array(processed_data_jax[i])
-    triangles = triangles_flat.reshape(-1, 3, 3)
-    triangle_soup_to_obj_trimesh(triangles, 'preprocessed.obj')
-
-    visualize_obj("preprocessed.obj")
-
-
-# %% visualize preprocessed
-
-
+    f = os.path.join(output_folder, filename)
+    if os.path.isfile(f):
+        visualize_triangle_soup(np.array(logits[i]), "reconst-" + filename)
+        visualize_triangle_soup(np.array(processed_data_jax[i]), "org-"+filename)
+    time.sleep(1)
 
 # %%
