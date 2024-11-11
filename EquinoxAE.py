@@ -1,22 +1,26 @@
 # %% Imports
 import jax
 import jax.numpy as jnp
+import numpy as np
 import optax
 import equinox as eqx
 from jax import random, vmap
+import trimesh
 
 from grouping import greedy_grouping, split_and_reshape
 from preprocessing import load_processed_data
+from postprocessing import triangle_soup_to_obj
+from VisualizeOBJ import visualize_obj
 
 # %% Variables
 
 DEBUG = False
 
-LEARNING_RATE = 0.0001
+LEARNING_RATE = 0.00001
 BATCH_SIZE = 16
 GROUPS = 64
 FEATURES = 9
-EPOCHS = 100
+EPOCHS = 200
 NUMBER_BINS = 256
 
 # Adjusted dimensions based on grouping functions
@@ -35,7 +39,7 @@ def debug(*args):
 
 class MLP(eqx.Module):
     layers: list
-    activation: callable = eqx.static_field(default=jax.nn.relu)
+    activation: callable = eqx.static_field(default=jax.nn.tanh)
 
     def __init__(self, dims, key):
         """Initialize MLP layers."""
@@ -149,6 +153,7 @@ class Autoencoder(eqx.Module):
 # %% Loss function
 def mse_loss(logits, labels):
     labels = (labels - NUMBER_BINS / 2) / (NUMBER_BINS / 2)
+    # custom error that regulates distance within triangles
     return jnp.mean((labels - logits) ** 2)
 
 # %% Training step
@@ -194,11 +199,13 @@ def train(data, model, key):
         epoch_loss /= (len(data) / BATCH_SIZE)
         print(f"Epoch {epoch + 1}, Loss: {epoch_loss}")
 
+    return model
+
 # %% Initialize Model, Data, and Run Training
 key = random.PRNGKey(0)
 
 # Initialize the autoencoder
-model = Autoencoder(key=key)
+# model = Autoencoder(key=key)
 
 output_folder = 'PreprocessedModels'
 processed_data = load_processed_data(output_folder, target_triangles=64)
@@ -206,4 +213,46 @@ processed_data = load_processed_data(output_folder, target_triangles=64)
 processed_data_jax = jnp.array(processed_data)
 
 # Run training
-train(processed_data_jax, model, key)
+model = train(jnp.array(processed_data_jax), model, key)
+
+# %% forward pass
+
+logits = model(processed_data_jax)
+labels = processed_data_jax
+
+print("Loss after learning: ", mse_loss(logits, labels))
+# logits = model(processed_data_jax[0:1])
+
+
+#%% visualize
+def triangle_soup_to_obj_trimesh(triangles, filename):
+    vertices, faces = triangles_to_vertices_faces(triangles)
+    mesh = trimesh.Trimesh(vertices=vertices, faces=faces)
+    mesh.export(filename)
+
+def triangles_to_vertices_faces(triangles):
+    all_vertices = triangles.reshape(-1, 3)
+    vertices, indices = np.unique(all_vertices, axis=0, return_inverse=True)
+    faces = indices.reshape(-1, 3)
+    return vertices, faces
+
+for i in range(10):
+
+    triangles_flat = np.array(logits[i])
+    triangles = triangles_flat.reshape(-1, 3, 3)
+    triangle_soup_to_obj_trimesh(triangles, 'output.obj')
+
+    visualize_obj("output.obj")
+
+    triangles_flat = np.array(processed_data_jax[i])
+    triangles = triangles_flat.reshape(-1, 3, 3)
+    triangle_soup_to_obj_trimesh(triangles, 'preprocessed.obj')
+
+    visualize_obj("preprocessed.obj")
+
+
+# %% visualize preprocessed
+
+
+
+# %%

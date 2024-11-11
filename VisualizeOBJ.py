@@ -77,11 +77,4 @@ def save_or_plot(meshes, show=True, save_directory=None):
             file_path = os.path.join(save_directory, f"{os.path.splitext(name)[0]}.png")
             plotter.screenshot(file_path)
             print(f"Saved {file_path}")
-# %%
-script_directory = os.path.dirname(os.path.abspath(__file__))
-meshes = load_models(script_directory)
-print(len(meshes))
-# %%
-save_or_plot(meshes)
-# %%
  
