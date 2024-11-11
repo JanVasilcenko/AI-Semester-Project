@@ -7,8 +7,13 @@ import pickle
 import numpy as np
 
 #%% Variables definition
-input_folder = 'OriginalModels'
-output_folder = 'PreprocessedModels'
+# input_folder = 'Models/OriginalModels'
+# output_folder = 'Models/PreprocessedModels'
+
+label = "Guns"
+input_folder = "Models/" + label + "/Models"
+output_folder = "Models/" + label + "/PreprocessedModels"
+
 target_triangle_count = 64
 bins = 256
 

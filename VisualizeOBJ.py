@@ -1,7 +1,32 @@
 #%%
+import numpy as np
 import pyvista as pv
 import os
 import numpy as np
+from postprocessing import triangle_soup_to_obj_trimesh
+
+# %%
+def visualize_triangle_soup(triangle_soup, filename):
+    print("Showing: ", filename)
+    triangles_flat = np.array(triangle_soup)
+    triangles = triangles_flat.reshape(-1, 3, 3)
+    triangle_soup_to_obj_trimesh(triangles, filename + '.obj')
+
+    plot_obj_default("Models/TempModels/" + filename + ".obj")
+
+def plot_obj_default(file_path):
+    # Load the .obj file
+    mesh = pv.read(file_path)
+    
+    # Initialize the plotter
+    plotter = pv.Plotter()
+    
+    # Add the mesh to the plotter
+    plotter.add_mesh(mesh, edge_color='blue', show_edges=True)
+    
+    # Show the plot
+    plotter.show()
+
 
 # %%
 def load_models(input_data):
