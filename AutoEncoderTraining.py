@@ -12,7 +12,7 @@ from VisualizeOBJ import visualize_triangle_soup
 from preprocessing import load_processed_data, process_folder
 
 LEARNING_RATE = 0.00005
-BATCH_SIZE = 32
+BATCH_SIZE = 64
 FEATURES = 9
 NUMBER_BINS = 256
 TRIANGLE_TARGET_COUNT = 64*2

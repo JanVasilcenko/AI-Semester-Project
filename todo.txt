@@ -1,0 +1,3 @@
+- train/test/validation split
+- plot losses
+- pipeline to save/load ae embeddings
