@@ -1,16 +1,11 @@
 # %% Imports
-import os
-import time
 import jax
 import jax.numpy as jnp
 import numpy as np
-import optax
 import equinox as eqx
 from jax import random, vmap
 
 from grouping import greedy_grouping, split_and_reshape
-from preprocessing import load_processed_data, process_folder
-from VisualizeOBJ import visualize_triangle_soup
 
 import warnings
 warnings.filterwarnings("ignore")
@@ -18,21 +13,6 @@ warnings.filterwarnings("ignore")
 # %% Variables
 
 DEBUG = False
-
-LEARNING_RATE = 0.0001
-BATCH_SIZE = 16
-GROUPS = 64
-FEATURES = 9
-EPOCHS = 1
-NUMBER_BINS = 256
-
-# Adjusted dimensions based on grouping functions
-# The following dimensions are illustrative; adjust them based on your actual functions
-ENCODER_INPUT_DIMS = [18, 128, 256, 512, 1024, 2048]
-ENCODER_OUTPUT_DIMS = [64, 128, 256, 512, 1024, 2048]
-
-DECODER_INPUT_DIMS = [2048, 1024, 512, 256, 128, 64]
-DECODER_OUTPUT_DIMS = [2048, 1024, 512, 256, 128, 18]
 
 # %% Define MLP, Encoder, Decoder, and Autoencoder with Equinox
 
@@ -135,16 +115,16 @@ class Autoencoder(eqx.Module):
     encoder: Encoder
     decoder: Decoder
 
-    def __init__(self, key):
+    def __init__(self, encoder_in_dims, encoder_out_dims, decoder_in_dims, decoder_out_dims, key):
         key1, key2 = random.split(key)
         self.encoder = Encoder(
-            input_dims=ENCODER_INPUT_DIMS,
-            output_dims=ENCODER_OUTPUT_DIMS,
+            input_dims=encoder_in_dims,
+            output_dims=encoder_out_dims,
             key=key1
         )
         self.decoder = Decoder(
-            input_dims=DECODER_INPUT_DIMS,
-            output_dims=DECODER_OUTPUT_DIMS,
+            input_dims=decoder_in_dims,
+            output_dims=decoder_out_dims,
             key=key2
         )
 
@@ -153,92 +133,3 @@ class Autoencoder(eqx.Module):
         decoded = self.decoder(encoded)
         return decoded
 
-# %% Loss function
-def mse_loss(logits, labels):
-    labels = (labels - NUMBER_BINS / 2) / (NUMBER_BINS / 2)
-    # custom error that regulates distance within triangles
-    return jnp.mean((labels - logits) ** 2)
-
-# %% Training step
-def loss_fn(model, x):
-    """Compute the forward pass and loss."""
-    logits = model(x)
-    debug("completed pass")
-    return mse_loss(logits, x)
-
-def train_step(model, x, optimizer, opt_state):
-    """Perform a single training step."""
-    loss, grads = eqx.filter_value_and_grad(loss_fn)(model, x)
-
-    # For debugging: print the gradients to ensure they're not zero
-    # Uncomment the next line if you want to print gradients
-    # jax.tree_util.tree_map(lambda g: print(f"Shape: {g.shape}, Values:\n{g}\n"), grads)
-
-    updates, opt_state = optimizer.update(grads, opt_state)
-    model = eqx.apply_updates(model, updates)
-
-    return loss, model, opt_state
-
-# %% Main Training Loop
-def train(data, model, key):
-    """Train the autoencoder model."""
-
-    # Initialize optimizer
-    optimizer = optax.adam(LEARNING_RATE)
-    opt_state = optimizer.init(eqx.filter(model, eqx.is_inexact_array))
-
-    # Training loop
-    for epoch in range(EPOCHS):
-        epoch_loss = 0
-        for i in range(0, len(data), BATCH_SIZE):
-            batch = data[i : i + BATCH_SIZE]
-            key, subkey = random.split(key)
-
-            # Perform a single training step
-            batch_loss, model, opt_state = train_step(model, batch, optimizer, opt_state)
-            epoch_loss += batch_loss
-
-        # Compute average loss for the epoch
-        epoch_loss /= (len(data) / BATCH_SIZE)
-        print(f"Epoch {epoch + 1}, Loss: {epoch_loss}")
-
-    return model
-
-# %% Initialize Model, Data, and Run Training
-key = random.PRNGKey(0)
-
-# Initialize the autoencoder
-model = Autoencoder(key=key)
-
-label = "Chairs"
-input_folder = "Models/" + label + "/Models"
-output_folder = "Models/" + label + "/PreprocessedModels"
-target_triangle_count = 64
-bins = 256
-
-process_folder(input_folder, output_folder, target_triangles=target_triangle_count, num_bins=bins)
-
-processed_data = load_processed_data(output_folder, target_triangles=64)
-
-processed_data_jax = jnp.array(processed_data)
-
-# Run training
-model = train(jnp.array(processed_data_jax), model, key)
-
-# %% forward pass
-logits = model(processed_data_jax)
-
-#%% visualize
-processed_data = load_processed_data(output_folder, target_triangles=64)
-
-processed_data_jax = jnp.array(processed_data)
-
-for i, filename in enumerate(os.listdir(output_folder)):
-
-    f = os.path.join(output_folder, filename)
-    if os.path.isfile(f):
-        visualize_triangle_soup(np.array(logits[i]), "reconst-" + filename)
-        visualize_triangle_soup(np.array(processed_data_jax[i]), "org-"+filename)
-    time.sleep(1)
-
-# %%

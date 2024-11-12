@@ -2,6 +2,7 @@
 import pyassimp
 import jax.numpy as jnp
 import os
+from tqdm import tqdm
 import trimesh
 import pickle
 import numpy as np
@@ -55,7 +56,7 @@ def subdivide_triangle(triangle):
         [midpoints[0], midpoints[1], midpoints[2]]
     ]
 
-def load_and_process_fbx(file_path, target_triangles=100, num_bins=256):
+def load_and_process_fbx(file_path, target_triangles=100, num_bins=256, show_details=False):
     """Load a model, adjust triangle count, normalize vertices, discretize coordinates, and save as triangle soup."""
     with pyassimp.load(file_path) as scene:
         # Extract vertices and faces
@@ -66,14 +67,18 @@ def load_and_process_fbx(file_path, target_triangles=100, num_bins=256):
                     triangle = [mesh.vertices[face[0]], mesh.vertices[face[1]], mesh.vertices[face[2]]]
                     triangle_soup.append(triangle)
 
-        print(f"Initial number of triangles: {len(triangle_soup)}")
+        if show_details:
+            print(f"Initial number of triangles: {len(triangle_soup)}")
 
         # Subdivide if there are fewer triangles than the target initially
         while len(triangle_soup) < target_triangles:
             triangle_soup = [sub_tri for triangle in triangle_soup for sub_tri in subdivide_triangle(triangle)]
             if len(triangle_soup) >= target_triangles:
                 if len(triangle_soup) > target_triangles:
-                    print(f"Cannot process {file_path}: requires trimming to reach target triangles.")
+                    
+                    if show_details:
+                        print(f"Cannot process {file_path}: requires trimming to reach target triangles.")
+                    
                     return None
                 break
 
@@ -88,9 +93,15 @@ def load_and_process_fbx(file_path, target_triangles=100, num_bins=256):
         if len(mesh.faces) > target_triangles:
             target_reduction = 1 - (target_triangles / len(mesh.faces))
             mesh = mesh.simplify_quadric_decimation(target_reduction)
-            print(f"Decimated to {len(mesh.faces)} triangles.")
+            
+            if show_details:
+                print(f"Decimated to {len(mesh.faces)} triangles.")
+            
             if len(mesh.faces) > target_triangles:
-                print(f"Cannot process {file_path}: simplification did not work.")
+            
+                if show_details:
+                    print(f"Cannot process {file_path}: simplification did not work.")
+                
                 return None
 
 
@@ -124,14 +135,17 @@ def load_and_process_fbx(file_path, target_triangles=100, num_bins=256):
 
     return np.array(discrete_triangles)
 
-def process_folder(input_folder, output_folder, target_triangles=100, num_bins=256):
-    for filename in os.listdir(input_folder):
+def process_folder(input_folder, output_folder, target_triangles=100, num_bins=256, show_details=False):
+    print("Preprocessing models...")
+    for filename in tqdm(os.listdir(input_folder)):
         if filename.lower().endswith('.fbx'):
             file_path = os.path.join(input_folder, filename)
-            print(f"\nProcessing {filename}...")
+            
+            if show_details:
+                print(f"\nProcessing {filename}...")
             
             # Process the FBX file
-            binned_soup = load_and_process_fbx(file_path, target_triangles, num_bins)
+            binned_soup = load_and_process_fbx(file_path, target_triangles, num_bins, show_details=show_details)
             if binned_soup is None:
                 continue  # Skip saving if the model couldn't be processed
             
@@ -139,14 +153,17 @@ def process_folder(input_folder, output_folder, target_triangles=100, num_bins=2
             output_path = os.path.join(output_folder, f"{os.path.splitext(filename)[0]}.pkl")
             with open(output_path, 'wb') as f:
                 pickle.dump(binned_soup, f)
-            print(f"Saved binned triangle soup to {output_path}")
             
+            if show_details:
+                print(f"Saved binned triangle soup to {output_path}")
+            
+def test():
+    process_folder(input_folder, output_folder, target_triangles=target_triangle_count, num_bins=bins)
 
-process_folder(input_folder, output_folder, target_triangles=target_triangle_count, num_bins=bins)
+    #%% Load data
+    processed_data = load_processed_data(output_folder, target_triangles=target_triangle_count)
 
-#%% Load data
-processed_data = load_processed_data(output_folder, target_triangles=target_triangle_count)
+    processed_data_jax = jnp.array(processed_data)
 
-processed_data_jax = jnp.array(processed_data)
+    print(processed_data_jax.shape)
 
-print(processed_data_jax.shape)

@@ -1,25 +1,24 @@
 #%% Imports
-from preprocessing import process_folder, load_processed_data
-from grouping import greedy_grouping
+from AutoEncoderTraining import train_auto_encoder, visualize_reconstructions
+from Utils import save_model, load_model
 
-#%% process data
-input_folder = 'OriginalModels'
-output_folder = 'PreprocessedModels'
-target_triangle_count = 64
-bins = 256
+#%% train and validate auto encoder
+label = "Combined"
 
-# process_folder(input_folder, output_folder, target_triangles=target_triangle_count, num_bins=bins)
+dimension_dict = {
+    "ENCODER_INPUT_DIMS": [18, 128, 256, 512, 1024, 2048, 2048*2],
+    "ENCODER_OUTPUT_DIMS": [64, 128, 256, 512, 1024, 2048, 2048*2],
+    "DECODER_INPUT_DIMS": [2048*2, 2048, 1024, 512, 256, 128, 64],
+    "DECODER_OUTPUT_DIMS": [2048*2, 2048, 1024, 512, 256, 128, 18]
+    }
 
-#%% Load data
-processed_data = load_processed_data(output_folder, target_triangles=target_triangle_count)
+model = train_auto_encoder(num_epochs=200, label=label, dimensions=dimension_dict)
 
-processed_data_jax = jnp.array(processed_data)
+visualize_reconstructions(model, label)
 
-print(processed_data_jax.shape)
+# %% save and load model test
+save_model(model, "trained-models/ae-combined-12-11")
+loaded_model = load_model("trained-models/ae-combined-12-11", dimensions=dimension_dict)
 
-#%% Group data
-grouping = greedy_grouping(processed_data_jax[0])
-
-print(grouping.shape)
-
+# visualize_reconstructions(loaded_model, label)
 # %%

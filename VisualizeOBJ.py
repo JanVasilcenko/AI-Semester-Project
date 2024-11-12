@@ -6,13 +6,16 @@ import numpy as np
 from postprocessing import triangle_soup_to_obj_trimesh
 
 # %%
-def visualize_triangle_soup(triangle_soup, filename):
+def visualize_triangle_soup(triangle_soup, filename, multiple_angles=False):
     print("Showing: ", filename)
     triangles_flat = np.array(triangle_soup)
     triangles = triangles_flat.reshape(-1, 3, 3)
     triangle_soup_to_obj_trimesh(triangles, filename + '.obj')
 
-    plot_obj_default("Models/TempModels/" + filename + ".obj")
+    if multiple_angles:
+        plot_with_preset_views("Models/TempModels/" + filename + ".obj")
+    else:
+        plot_obj_default("Models/TempModels/" + filename + ".obj")
 
 def plot_obj_default(file_path):
     # Load the .obj file
@@ -91,8 +94,6 @@ def plot_obj_default(file_path):
     
     # Show the plot
     plotter.show(cpos="zx")
-
-    print(plotter.camera_position)
 
 # Example testing
 # plot_obj_default('Example_Model_Apple.obj')
