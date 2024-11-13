@@ -1,3 +1,5 @@
 - train/test/validation split
 - plot losses
 - pipeline to save/load ae embeddings
+- non greedy grouping function to compare performance
+- adapt autoencoder layer amount to triangle count

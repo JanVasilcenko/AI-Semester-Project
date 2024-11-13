@@ -112,11 +112,16 @@ def train_auto_encoder(num_epochs : int, label : str, dimensions : dict):
 def visualize_reconstructions(model, label : str):
 
     preprocessed_folder = "Models/" + label + "/PreprocessedModels"
+    input_folder = "Models/" + label + "/Models"
 
     assert os.path.isdir(preprocessed_folder), "Invalid label. Directory: " + preprocessed_folder + " doesnt exit"
 
-    processed_data = load_processed_data(preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
+    if len(os.listdir(preprocessed_folder)) == 0:
+        process_folder(input_folder, preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
 
+
+    processed_data = load_processed_data(preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
+    print(processed_data.shape)
     logits = model(processed_data)
 
     for i, filename in enumerate(os.listdir(preprocessed_folder)):

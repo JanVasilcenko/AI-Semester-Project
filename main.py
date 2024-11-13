@@ -21,12 +21,13 @@ dimension_dict = {
     }
 
 model = train_auto_encoder(num_epochs=500, label=label, dimensions=dimension_dict)
-save_model(model, "trained-models/ae-combined-12-11")
+# save_model(model, "trained-models/ae-combined-XX-11")
 
-# visualize_reconstructions(model, label)
+#%% save and load model test
+loaded_model = load_model("trained-models/ae-combined-12-11", dimensions=dimension_dict)
 
-# %% save and load model test
-# loaded_model = load_model("trained-models/ae-combined-12-11", dimensions=dimension_dict)
 
-# visualize_reconstructions(loaded_model, label)
-# %%
+#%% visualize
+visualize_reconstructions(model, "Chairs")
+visualize_reconstructions(model, "Vehicles")
+visualize_reconstructions(model, "Potions")
