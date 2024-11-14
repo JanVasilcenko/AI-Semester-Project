@@ -44,18 +44,20 @@ def train_step(model, x, optimizer, opt_state):
     return loss, model, opt_state
 
 # %% Main Training Loop
-def train(data, model, num_epochs, key):
+def train(train_data, test_data, model, num_epochs, key):
     """Train the autoencoder model."""
 
     # Initialize optimizer
     optimizer = optax.adam(LEARNING_RATE)
     opt_state = optimizer.init(eqx.filter(model, eqx.is_inexact_array))
 
+    TEST_INTERVALL = 5
+
     # Training loop
     for epoch in range(num_epochs):
         epoch_loss = 0
-        for i in range(0, len(data), BATCH_SIZE):
-            batch = data[i : i + BATCH_SIZE]
+        for i in range(0, len(train_data), BATCH_SIZE):
+            batch = train_data[i : i + BATCH_SIZE]
             key, subkey = random.split(key)
 
             # Perform a single training step
@@ -63,8 +65,11 @@ def train(data, model, num_epochs, key):
             epoch_loss += batch_loss
 
         # Compute average loss for the epoch
-        epoch_loss /= (len(data) / BATCH_SIZE)
+        epoch_loss /= (len(train_data) / BATCH_SIZE)
         print(f"Epoch {epoch + 1}, Loss: {epoch_loss}")
+
+        if (epoch + 1) % TEST_INTERVALL == 0:
+            loss = loss_fn(model, test_data)
 
     return model
 
@@ -89,9 +94,14 @@ def train_auto_encoder(num_epochs : int, label : str, dimensions : dict):
     if len(os.listdir(preprocessed_folder)) == 0:
         process_folder(input_folder, preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
 
-    processed_data = load_processed_data(preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
+    train_data, test_data = load_processed_data(preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
 
-    processed_data_jax = jnp.array(processed_data)
+    # todo move this cast to load_processed_data
+    train_data = jnp.array(train_data)
+    test_data = jnp.array(test_data)
+
+    print(train_data.shape)
+    print(test_data.shape)
 
     print()
     print("-------------------------------------------")
@@ -101,7 +111,8 @@ def train_auto_encoder(num_epochs : int, label : str, dimensions : dict):
 
     # Run training
     model = train(
-        data=jnp.array(processed_data_jax), 
+        train_data=train_data,
+        test_data=test_data, 
         model=model, 
         num_epochs=num_epochs, 
         key=key)
@@ -109,7 +120,7 @@ def train_auto_encoder(num_epochs : int, label : str, dimensions : dict):
     return model
 
 # for now label can only be a string, later when we train on all labels, this will be extended to also support lists
-def visualize_reconstructions(model, label : str):
+def visualize_reconstructions(model, label : str, TEST=False):
 
     preprocessed_folder = "Models/" + label + "/PreprocessedModels"
     input_folder = "Models/" + label + "/Models"
@@ -120,14 +131,21 @@ def visualize_reconstructions(model, label : str):
         process_folder(input_folder, preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
 
 
-    processed_data = load_processed_data(preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
-    print(processed_data.shape)
-    logits = model(processed_data)
+    train_data, test_data = load_processed_data(preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
+    
+    data = None
+    logits = None
+    if TEST:
+        data = test_data
+    else:
+        data = train_data
+
+    logits = model(data)
 
     for i, filename in enumerate(os.listdir(preprocessed_folder)):
 
         f = os.path.join(preprocessed_folder, filename)
         if os.path.isfile(f):
             visualize_triangle_soup(np.array(logits[i]), "reconst-" + filename, multiple_angles=True)
-            visualize_triangle_soup(np.array(processed_data[i]), "org-"+filename, multiple_angles=True)
+            visualize_triangle_soup(np.array(data[i]), "org-"+filename, multiple_angles=True)
         time.sleep(0.5)

@@ -1,8 +1,10 @@
 - train/test/validation split (Lucas)
 
-- plot losses
+- plot losses and adapt to train/test data
 
 - pipeline to save/load ae embeddings 
+- in load preprocessed return based on label
+
 
 - non greedy grouping function to compare performance
 - adapt autoencoder layer amount to triangle count
@@ -11,3 +13,4 @@
 	- dict
 	- parameters
 	- stuff
+	
