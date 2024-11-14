@@ -1,5 +1,13 @@
-- train/test/validation split
+- train/test/validation split (Lucas)
+
 - plot losses
-- pipeline to save/load ae embeddings
+
+- pipeline to save/load ae embeddings 
+
 - non greedy grouping function to compare performance
 - adapt autoencoder layer amount to triangle count
+
+- GLOBALCONFIG
+	- dict
+	- parameters
+	- stuff

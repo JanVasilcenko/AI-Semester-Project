@@ -34,6 +34,7 @@ class MLP(eqx.Module):
 
     def __call__(self, x):
         for layer in self.layers[:-1]:
+            # debug("X shape: ", x.shape, " layer size: ", layer)
             x = self.activation(layer(x))
         x = self.layers[-1](x)  # No activation on the last layer
         return x
@@ -48,28 +49,51 @@ class EncoderLayer(eqx.Module):
 
 class Encoder(eqx.Module):
     layers: list  # List of EncoderLayer instances
+    label_dim: int = eqx.static_field()
 
-    def __init__(self, input_dims, output_dims, key):
+    def __init__(self, input_dims, output_dims, key, label_dim):
         keys = random.split(key, len(input_dims))
         self.layers = []
-        for in_dim, out_dim, k in zip(input_dims, output_dims, keys):
+        self.label_dim = label_dim  # Store label_dim for use in __call__
+
+        # Adjust the input dimension of the first MLP to include label_dim
+        mlp_first = MLP([input_dims[0] + label_dim * 2, output_dims[0]], key=keys[0])
+        layer_first = EncoderLayer(func=greedy_grouping, mlp=mlp_first)
+        self.layers.append(layer_first)
+
+        # Subsequent layers do not include label_dim
+        for in_dim, out_dim, k in zip(input_dims[1:], output_dims[1:], keys[1:]):
             mlp = MLP([in_dim, out_dim], key=k)
             layer = EncoderLayer(func=greedy_grouping, mlp=mlp)
             self.layers.append(layer)
 
-    def __call__(self, x):
+    def __call__(self, x, labels):
         # x is of shape (batch_size, groups, features)
-        def apply_layers(x_sample):
+        # labels is of shape (batch_size, label_dim)
+
+        def apply_layers(x_sample, label_sample):
             # x_sample is of shape (groups, features)
+            # label_sample is of shape (label_dim,)
+
+            # Concatenate labels to each group in the first layer
+            label_repeated = jnp.repeat(label_sample[None, :], x_sample.shape[0], axis=0)
+            x_sample = jnp.concatenate([x_sample, label_repeated], axis=-1)
+            
+            debug("Encoder in data shape: ", x_sample.shape)
+            
+            # x_sample = vmap(self.layers[0].mlp)(x_sample)
+            # x_sample = self.layers[0].func(x_sample)
+
+            # Process subsequent layers without labels
             for layer in self.layers:
-                debug("Before grouping: ",x_sample.shape)
-                x_sample = layer.func(x_sample)  # Should output (groups', features')
-                debug("After grouping: ",x_sample.shape)
-                x_sample = vmap(layer.mlp)(x_sample)  # Apply MLP to each group
+                debug("Before grouping: ", x_sample.shape)
+                x_sample = layer.func(x_sample)
+                debug("After grouping: ", x_sample.shape)
+                x_sample = vmap(layer.mlp)(x_sample)
             return x_sample
 
         # Apply the layers using vmap over the batch dimension
-        x = vmap(apply_layers)(x)
+        x = vmap(apply_layers)(x, labels)
         debug("Encoder done")
         return x
 
@@ -83,31 +107,47 @@ class DecoderLayer(eqx.Module):
 
 class Decoder(eqx.Module):
     layers: list  # List of DecoderLayer instances
+    label_dim: int = eqx.static_field()
 
-    def __init__(self, input_dims, output_dims, key):
+    def __init__(self, input_dims, output_dims, key, label_dim):
         keys = random.split(key, len(input_dims))
         self.layers = []
-        for in_dim, out_dim, k in zip(input_dims, output_dims, keys):
+        self.label_dim = label_dim  # Store label_dim for use in __call__
+
+        # Adjust the input dimension of the first MLP to include label_dim
+        mlp_first = MLP([input_dims[0] + label_dim, output_dims[0]], key=keys[0])
+        layer_first = DecoderLayer(func=split_and_reshape, mlp=mlp_first)
+        self.layers.append(layer_first)
+
+        # Subsequent layers do not include label_dim
+        for in_dim, out_dim, k in zip(input_dims[1:], output_dims[1:], keys[1:]):
             mlp = MLP([in_dim, out_dim], key=k)
             layer = DecoderLayer(func=split_and_reshape, mlp=mlp)
             self.layers.append(layer)
 
-    def __call__(self, x):
-
+    def __call__(self, x, labels):
         debug("Decoder start")
 
-        # x is of shape (batch_size, groups, features)
-        def apply_layers(x_sample):
+        def apply_layers(x_sample, label_sample):
             # x_sample is of shape (groups, features)
-            for layer in self.layers:
-                x_sample = vmap(layer.mlp)(x_sample)  # Apply MLP to each group
+            # label_sample is of shape (label_dim,)
+
+            # Concatenate labels to each group in the first layer
+            label_repeated = jnp.repeat(label_sample[None, :], x_sample.shape[0], axis=0)
+            x_sample = jnp.concatenate([x_sample, label_repeated], axis=-1)
+            x_sample = vmap(self.layers[0].mlp)(x_sample)
+            x_sample = self.layers[0].func(x_sample)
+
+            # Process subsequent layers without labels
+            for layer in self.layers[1:]:
+                x_sample = vmap(layer.mlp)(x_sample)
                 debug("Before splitting: ", x_sample.shape)
-                x_sample = layer.func(x_sample)  # Should output (groups', features')
+                x_sample = layer.func(x_sample)
                 debug("After splitting: ", x_sample.shape)
             return x_sample
 
         # Apply the layers using vmap over the batch dimension
-        x = vmap(apply_layers)(x)
+        x = vmap(apply_layers)(x, labels)
         debug("Decoder done")
         return x
 
@@ -115,21 +155,90 @@ class Autoencoder(eqx.Module):
     encoder: Encoder
     decoder: Decoder
 
-    def __init__(self, encoder_in_dims, encoder_out_dims, decoder_in_dims, decoder_out_dims, key):
+    def __init__(self, dimensions, key, label_dim):
+        
+        encoder_in_dims=dimensions["ENCODER_INPUT_DIMS"] 
+        encoder_out_dims=dimensions["ENCODER_OUTPUT_DIMS"]
+        decoder_in_dims=dimensions["DECODER_INPUT_DIMS"]
+        decoder_out_dims=dimensions["DECODER_OUTPUT_DIMS"]
+
         key1, key2 = random.split(key)
         self.encoder = Encoder(
             input_dims=encoder_in_dims,
             output_dims=encoder_out_dims,
-            key=key1
+            key=key1,
+            label_dim=label_dim
         )
         self.decoder = Decoder(
             input_dims=decoder_in_dims,
             output_dims=decoder_out_dims,
-            key=key2
+            key=key2,
+            label_dim=label_dim
         )
 
-    def __call__(self, x):
-        encoded = self.encoder(x)
-        decoded = self.decoder(encoded)
+    def __call__(self, x, labels):
+        encoded = self.encoder(x, labels)
+        decoded = self.decoder(encoded, labels)
         return decoded
+    
+# %% Testing Code
+import jax
+import jax.numpy as jnp
+import numpy as np
+import equinox as eqx
+from jax import random, vmap
 
+# Assuming the modified autoencoder code is already defined above
+# If not, ensure you have the Autoencoder, Encoder, Decoder classes defined as per the previous code.
+
+# Set random seed for reproducibility
+key = random.PRNGKey(42)
+
+# Parameters
+batch_size = 8         # Number of samples in a batch
+num_groups = 128        # Number of groups (e.g., triangles in your data)
+features = 9 # Dimension of features per group
+label_dim = 4          # Number of classes (e.g., 'tree', 'gun', 'flower', 'chairs')
+
+hidden_size_1 = 128
+hidden_size_2 = 256
+hidden_size_3 = 512
+hidden_size_4 = 1024
+hidden_size_5 = 2048
+hidden_size_6 = 4096
+hidden_size_7 = 8192
+
+dimension_dict = {
+    "ENCODER_INPUT_DIMS": [features * 2, hidden_size_1 * 2, hidden_size_2 * 2, hidden_size_3 * 2, hidden_size_4 * 2, hidden_size_5 * 2, hidden_size_6 * 2],
+    "ENCODER_OUTPUT_DIMS": [hidden_size_1, hidden_size_2, hidden_size_3, hidden_size_4, hidden_size_5, hidden_size_6, hidden_size_7],
+    "DECODER_INPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, hidden_size_1],
+    "DECODER_OUTPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, 18]
+    }
+
+# Generate random input data x of shape (batch_size, num_groups, features)
+key, subkey = random.split(key)
+x = random.normal(subkey, (batch_size, num_groups, features))
+
+# Generate random integer labels y in the range [0, label_dim - 1]
+key, subkey = random.split(key)
+y = random.randint(subkey, (batch_size,), minval=0, maxval=label_dim)
+
+# One-hot encode the labels
+labels_one_hot = jax.nn.one_hot(y, label_dim)  # Shape: (batch_size, label_dim)
+
+# Initialize the autoencoder
+key, subkey = random.split(key)
+autoencoder = Autoencoder(
+    dimensions=dimension_dict,
+    key=subkey,
+    label_dim=label_dim
+)
+
+# Perform a forward pass
+decoded = autoencoder(x, labels_one_hot)
+
+# Compute the reconstruction loss (Mean Squared Error)
+loss = jnp.mean((decoded - x) ** 2)
+
+print(f"Reconstruction Loss: {loss.item():.6f}")
+# %%
