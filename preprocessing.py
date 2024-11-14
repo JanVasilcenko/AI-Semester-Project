@@ -135,8 +135,8 @@ def load_and_process_fbx(file_path, target_triangles=100, num_bins=256, show_det
 
     return np.array(discrete_triangles)
 
-def process_folder(input_folder, output_folder, target_triangles=100, num_bins=256, show_details=False):
-    print("Preprocessing models...")
+def process_folder(input_folder, output_folder, label : int, target_triangles=100, num_bins=256, show_details=False):
+    print("Preprocessing models:", input_folder)
     for filename in tqdm(os.listdir(input_folder)):
         if filename.lower().endswith('.fbx'):
             file_path = os.path.join(input_folder, filename)
@@ -150,20 +150,46 @@ def process_folder(input_folder, output_folder, target_triangles=100, num_bins=2
                 continue  # Skip saving if the model couldn't be processed
             
             # Save the binned triangle soup as a pickle file
-            output_path = os.path.join(output_folder, f"{os.path.splitext(filename)[0]}.pkl")
+            output_path = os.path.join(output_folder, str(label) + "_" + f"{os.path.splitext(filename)[0]}.pkl")
+            
             with open(output_path, 'wb') as f:
                 pickle.dump(binned_soup, f)
             
             if show_details:
                 print(f"Saved binned triangle soup to {output_path}")
-            
+
+def load_all(target_triangle_count):
+    parent_path = "Models\Categories"
+    output_folder = "Models\Data"
+    label_dict = {}
+    current_label = 0
+
+    for category_name in os.listdir(parent_path):
+        category_dict = os.path.join(parent_path, category_name)
+        assert os.path.isdir(category_dict), "Invalid folder. Directory: " + category_dict + " doesnt exit"
+        
+        if not category_name in label_dict:
+            label_dict[category_name] = current_label
+
+        process_folder(input_folder=category_dict, output_folder=output_folder, target_triangles=target_triangle_count, label=current_label)
+        current_label += 1
+    
+    with open("LABEL-DICT", 'wb') as f:
+        pickle.dump(label_dict, f, protocol=pickle.HIGHEST_PROTOCOL)
+    
+    return label_dict
+
+def load_label_dict(target_triangle_count):
+    dict_file_name = "LABEL-DICT.pkl"
+    if os.path.isfile(dict_file_name):
+        with open(dict_file_name) as f:
+            return pickle.load(f)
+        
+    else:
+        return load_all(target_triangle_count)
+
 def test():
-    process_folder(input_folder, output_folder, target_triangles=target_triangle_count, num_bins=bins)
+    load_all(128)
 
-    #%% Load data
-    processed_data = load_processed_data(output_folder, target_triangles=target_triangle_count)
-
-    processed_data_jax = jnp.array(processed_data)
-
-    print(processed_data_jax.shape)
-
+test()
+# %%

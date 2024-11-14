@@ -1,5 +1,29 @@
-- train/test/validation split
+- train/test/validation split (Lucas)
+
 - plot losses
-- pipeline to save/load ae embeddings
+
+- pipeline to save/load ae embeddings 
+
 - non greedy grouping function to compare performance
 - adapt autoencoder layer amount to triangle count
+
+- add labels to preprocessing file (one hot encoded label, preprocessed) (<- saves a lot of work in data prep in training code)
+
+- GLOBALCONFIG
+	- dict
+	- parameters
+	- stuff
+
+
+
+this has to be repeated whenever data changes:
+
+[
+
+create dict
+model -> preprocessed <- add label
+save dict <- but we dont need it
+load (preprocessed, label) <- do we have a load(label) || load(all)
+load dict for gan gen
+
+]
