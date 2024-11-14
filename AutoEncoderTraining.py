@@ -1,6 +1,7 @@
 # %% Parameters
 import os
 import time
+from matplotlib import pyplot as plt
 import numpy as np
 import optax
 import equinox as eqx
@@ -44,14 +45,17 @@ def train_step(model, x, optimizer, opt_state):
     return loss, model, opt_state
 
 # %% Main Training Loop
+
 def train(train_data, test_data, model, num_epochs, key):
-    """Train the autoencoder model."""
+    """Train the autoencoder model and plot training and test loss."""
 
     # Initialize optimizer
     optimizer = optax.adam(LEARNING_RATE)
     opt_state = optimizer.init(eqx.filter(model, eqx.is_inexact_array))
 
-    TEST_INTERVALL = 5
+    TEST_INTERVAL = 5
+    train_losses = []
+    test_losses = []
 
     # Training loop
     for epoch in range(num_epochs):
@@ -64,12 +68,26 @@ def train(train_data, test_data, model, num_epochs, key):
             batch_loss, model, opt_state = train_step(model, batch, optimizer, opt_state)
             epoch_loss += batch_loss
 
-        # Compute average loss for the epoch
+        # Compute average loss for the epoch and record it
         epoch_loss /= (len(train_data) / BATCH_SIZE)
+        train_losses.append(epoch_loss)
         print(f"Epoch {epoch + 1}, Loss: {epoch_loss}")
 
-        if (epoch + 1) % TEST_INTERVALL == 0:
-            loss = loss_fn(model, test_data)
+        # Calculate and record test loss every TEST_INTERVAL epochs
+        if (epoch + 1) % TEST_INTERVAL == 0:
+            test_loss = loss_fn(model, test_data)
+            test_losses.append(test_loss)
+            print(f"Test Loss at Epoch {epoch + 1}: {test_loss}")
+
+    # Plot training and test loss
+    plt.figure(figsize=(10, 5))
+    plt.plot(range(1, num_epochs + 1), train_losses, label="Training Loss")
+    plt.plot(range(1, num_epochs + 1, TEST_INTERVAL), test_losses, label="Test Loss", marker='o')
+    plt.xlabel("Epoch")
+    plt.ylabel("Loss")
+    plt.legend()
+    plt.title("Training and Test Loss")
+    plt.show()
 
     return model
 
@@ -129,7 +147,6 @@ def visualize_reconstructions(model, label : str, TEST=False):
 
     if len(os.listdir(preprocessed_folder)) == 0:
         process_folder(input_folder, preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
-
 
     train_data, test_data = load_processed_data(preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
     

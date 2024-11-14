@@ -1,15 +1,11 @@
-- train/test/validation split (Lucas)
 
-- plot losses and adapt to train/test data
-
-- pipeline to save/load ae embeddings 
-- in load preprocessed return based on label
-
+- pipeline to save/load ae embeddings + labels (Tom)
+- in load preprocessed return based on label (Lucas)
 
 - non greedy grouping function to compare performance
 - adapt autoencoder layer amount to triangle count
 
-- GLOBALCONFIG
+- GLOBALCONFIG (Jan)
 	- dict
 	- parameters
 	- stuff
