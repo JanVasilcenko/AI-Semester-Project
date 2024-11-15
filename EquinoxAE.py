@@ -22,21 +22,19 @@ def debug(*args):
 
 class MLP(eqx.Module):
     layers: list
-    activation: callable = eqx.static_field(default=jax.nn.tanh)
 
     def __init__(self, dims, key):
-        """Initialize MLP layers."""
-        keys = jax.random.split(key, len(dims) - 1)
+        keys = random.split(key, len(dims) - 1)
         self.layers = [
             eqx.nn.Linear(in_dim, out_dim, key=k)
             for in_dim, out_dim, k in zip(dims[:-1], dims[1:], keys)
         ]
 
     def __call__(self, x):
-        for layer in self.layers[:-1]:
-            # debug("X shape: ", x.shape, " layer size: ", layer)
-            x = self.activation(layer(x))
-        x = self.layers[-1](x)  # No activation on the last layer
+        for i, layer in enumerate(self.layers[:-1]):
+            x = jax.nn.tanh(layer(x))
+        
+        x = self.layers[-1](x)
         return x
 
 class EncoderLayer(eqx.Module):

@@ -12,12 +12,12 @@ from EquinoxAE import Autoencoder
 from VisualizeOBJ import visualize_triangle_soup
 from preprocessing import load_processed_data, process_folder
 
-LEARNING_RATE = 0.00005
+import Settings
+
 BATCH_SIZE = 64
 FEATURES = 9
 NUMBER_BINS = 256
-TRIANGLE_TARGET_COUNT = 64*2
-GROUPS = TRIANGLE_TARGET_COUNT
+GROUPS = Settings.TRIANGLE_TARGET_COUNT
 
 # %% Loss function
 def mse_loss(logits, labels):
@@ -50,7 +50,7 @@ def train(train_data, test_data, model, num_epochs, key):
     """Train the autoencoder model and plot training and test loss."""
 
     # Initialize optimizer
-    optimizer = optax.adam(LEARNING_RATE)
+    optimizer = optax.adam(Settings.LEARNING_RATE)
     opt_state = optimizer.init(eqx.filter(model, eqx.is_inexact_array))
 
     TEST_INTERVAL = 5
@@ -110,9 +110,9 @@ def train_auto_encoder(num_epochs : int, label : str, dimensions : dict):
         key=key)
 
     if len(os.listdir(preprocessed_folder)) == 0:
-        process_folder(input_folder, preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
+        process_folder(input_folder, preprocessed_folder, target_triangles=Settings.TRIANGLE_TARGET_COUNT)
 
-    train_data, test_data = load_processed_data(preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
+    train_data, test_data = load_processed_data(preprocessed_folder, target_triangles=Settings.TRIANGLE_TARGET_COUNT)
 
     # todo move this cast to load_processed_data
     train_data = jnp.array(train_data)
@@ -146,9 +146,9 @@ def visualize_reconstructions(model, label : str, TEST=False):
     assert os.path.isdir(preprocessed_folder), "Invalid label. Directory: " + preprocessed_folder + " doesnt exit"
 
     if len(os.listdir(preprocessed_folder)) == 0:
-        process_folder(input_folder, preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
+        process_folder(input_folder, preprocessed_folder, target_triangles=Settings.TRIANGLE_TARGET_COUNT)
 
-    train_data, test_data = load_processed_data(preprocessed_folder, target_triangles=TRIANGLE_TARGET_COUNT)
+    train_data, test_data = load_processed_data(preprocessed_folder, target_triangles=Settings.TRIANGLE_TARGET_COUNT)
     
     data = None
     logits = None
