@@ -11,7 +11,6 @@ import warnings
 warnings.filterwarnings("ignore")
 
 # %% Variables
-
 DEBUG = False
 
 # %% Define MLP, Encoder, Decoder, and Autoencoder with Equinox
@@ -94,6 +93,12 @@ class Encoder(eqx.Module):
         x = vmap(apply_layers)(x, labels)
         debug("Encoder done")
         return x
+    
+    def get_GAN_traindata(self, x, labels):
+        encoded = self.__call__(x, labels)
+        labels = jnp.expand_dims(labels, axis=1)
+        encoded_with_label = jnp.concatenate([encoded, labels], axis=-1)
+        return encoded_with_label
 
 class DecoderLayer(eqx.Module):
     func: callable = eqx.static_field()
@@ -123,16 +128,18 @@ class Decoder(eqx.Module):
             layer = DecoderLayer(func=split_and_reshape, mlp=mlp)
             self.layers.append(layer)
 
-    def __call__(self, x, labels):
+    def __call__(self, x, labels=None):
         debug("Decoder start")
 
-        def apply_layers(x_sample, label_sample):
+        def apply_layers(x_sample, label_sample=None):
             # x_sample is of shape (groups, features)
             # label_sample is of shape (label_dim,)
 
-            # Concatenate labels to each group in the first layer
-            label_repeated = jnp.repeat(label_sample[None, :], x_sample.shape[0], axis=0)
-            x_sample = jnp.concatenate([x_sample, label_repeated], axis=-1)
+            # dirty, but if we dont pass labels, it is the generator that has them in its output already
+            if label_sample is not None:
+                # Concatenate labels to each group in the first layer
+                label_repeated = jnp.repeat(label_sample[None, :], x_sample.shape[0], axis=0)
+                x_sample = jnp.concatenate([x_sample, label_repeated], axis=-1)
             x_sample = vmap(self.layers[0].mlp)(x_sample)
             x_sample = self.layers[0].func(x_sample)
 
@@ -179,64 +186,67 @@ class Autoencoder(eqx.Module):
         decoded = self.decoder(encoded, labels)
         return decoded
     
-# %% Testing Code
-import jax
-import jax.numpy as jnp
-import numpy as np
-import equinox as eqx
-from jax import random, vmap
+    def get_GAN_traindata(self, x, labels):
+        return self.encoder.get_GAN_traindata(x, labels)
 
-# Assuming the modified autoencoder code is already defined above
-# If not, ensure you have the Autoencoder, Encoder, Decoder classes defined as per the previous code.
+if DEBUG:
+    import jax
+    import jax.numpy as jnp
+    import numpy as np
+    import equinox as eqx
+    from jax import random, vmap
 
-# Set random seed for reproducibility
-key = random.PRNGKey(42)
+    # Assuming the modified autoencoder code is already defined above
+    # If not, ensure you have the Autoencoder, Encoder, Decoder classes defined as per the previous code.
 
-# Parameters
-batch_size = 8         # Number of samples in a batch
-num_groups = 128        # Number of groups (e.g., triangles in your data)
-features = 9 # Dimension of features per group
-label_dim = 4          # Number of classes (e.g., 'tree', 'gun', 'flower', 'chairs')
+    # Set random seed for reproducibility
+    key = random.PRNGKey(42)
 
-hidden_size_1 = 128
-hidden_size_2 = 256
-hidden_size_3 = 512
-hidden_size_4 = 1024
-hidden_size_5 = 2048
-hidden_size_6 = 4096
-hidden_size_7 = 8192
+    # Parameters
+    batch_size = 8         # Number of samples in a batch
+    num_groups = 128        # Number of groups (e.g., triangles in your data)
+    features = 9 # Dimension of features per group
+    label_dim = 4          # Number of classes (e.g., 'tree', 'gun', 'flower', 'chairs')
 
-dimension_dict = {
-    "ENCODER_INPUT_DIMS": [features * 2, hidden_size_1 * 2, hidden_size_2 * 2, hidden_size_3 * 2, hidden_size_4 * 2, hidden_size_5 * 2, hidden_size_6 * 2],
-    "ENCODER_OUTPUT_DIMS": [hidden_size_1, hidden_size_2, hidden_size_3, hidden_size_4, hidden_size_5, hidden_size_6, hidden_size_7],
-    "DECODER_INPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, hidden_size_1],
-    "DECODER_OUTPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, 18]
-    }
+    hidden_size_1 = 128
+    hidden_size_2 = 256
+    hidden_size_3 = 512
+    hidden_size_4 = 1024
+    hidden_size_5 = 2048
+    hidden_size_6 = 4096
+    hidden_size_7 = 8192
 
-# Generate random input data x of shape (batch_size, num_groups, features)
-key, subkey = random.split(key)
-x = random.normal(subkey, (batch_size, num_groups, features))
+    dimension_dict = {
+        "ENCODER_INPUT_DIMS": [features * 2, hidden_size_1 * 2, hidden_size_2 * 2, hidden_size_3 * 2, hidden_size_4 * 2, hidden_size_5 * 2, hidden_size_6 * 2],
+        "ENCODER_OUTPUT_DIMS": [hidden_size_1, hidden_size_2, hidden_size_3, hidden_size_4, hidden_size_5, hidden_size_6, hidden_size_7],
+        "DECODER_INPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, hidden_size_1],
+        "DECODER_OUTPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, 18]
+        }
 
-# Generate random integer labels y in the range [0, label_dim - 1]
-key, subkey = random.split(key)
-y = random.randint(subkey, (batch_size,), minval=0, maxval=label_dim)
+    # Generate random input data x of shape (batch_size, num_groups, features)
+    key, subkey = random.split(key)
+    x = random.normal(subkey, (batch_size, num_groups, features))
 
-# One-hot encode the labels
-labels_one_hot = jax.nn.one_hot(y, label_dim)  # Shape: (batch_size, label_dim)
+    # Generate random integer labels y in the range [0, label_dim - 1]
+    key, subkey = random.split(key)
+    y = random.randint(subkey, (batch_size,), minval=0, maxval=label_dim)
 
-# Initialize the autoencoder
-key, subkey = random.split(key)
-autoencoder = Autoencoder(
-    dimensions=dimension_dict,
-    key=subkey,
-    label_dim=label_dim
-)
+    # One-hot encode the labels
+    labels_one_hot = jax.nn.one_hot(y, label_dim)  # Shape: (batch_size, label_dim)
 
-# Perform a forward pass
-decoded = autoencoder(x, labels_one_hot)
+    # Initialize the autoencoder
+    key, subkey = random.split(key)
+    autoencoder = Autoencoder(
+        dimensions=dimension_dict,
+        key=subkey,
+        label_dim=label_dim
+    )
 
-# Compute the reconstruction loss (Mean Squared Error)
-loss = jnp.mean((decoded - x) ** 2)
+    # Perform a forward pass
+    decoded = autoencoder(x, labels_one_hot)
 
-print(f"Reconstruction Loss: {loss.item():.6f}")
-# %%
+    # Compute the reconstruction loss (Mean Squared Error)
+    loss = jnp.mean((decoded - x) ** 2)
+
+    print(f"Reconstruction Loss: {loss.item():.6f}")
+    # %%

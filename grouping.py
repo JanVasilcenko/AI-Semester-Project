@@ -2,9 +2,12 @@
 import jax.numpy as jnp
 from jax import ops
 import numpy as np
-from preprocessing import process_folder, load_processed_data
 
 TEST = False
+
+if TEST:
+    from preprocessing import process_folder, load_processed_data
+
 
 def split_and_reshape(x):
     """Split each group in the batch and reshape the tensor."""

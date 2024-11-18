@@ -10,6 +10,7 @@ import jax.tree_util as jtu
 import dataclasses
 
 from EquinoxAE import MLP, Autoencoder
+from VisualizeOBJ import visualize_triangle_soup
 
 class Generator(eqx.Module):
     mlp: MLP
@@ -61,6 +62,7 @@ class GAN(eqx.Module):
         return -jnp.mean(jnp.log(fake_output + 1e-8))
 
     def discriminator_loss(self, discriminator, generator, real_data, noise):
+        
         fake_data = generator(noise)
         real_output = discriminator(real_data)
         fake_output = discriminator(fake_data)
@@ -111,6 +113,7 @@ hidden_size_5 = 2048
 hidden_size_6 = 4096
 hidden_size_7 = 8192
 
+# maybe save them in Global thing too
 dimension_dict = {
     "ENCODER_INPUT_DIMS": [features * 2, hidden_size_1 * 2, hidden_size_2 * 2, hidden_size_3 * 2, hidden_size_4 * 2, hidden_size_5 * 2, hidden_size_6 * 2],
     "ENCODER_OUTPUT_DIMS": [hidden_size_1, hidden_size_2, hidden_size_3, hidden_size_4, hidden_size_5, hidden_size_6, hidden_size_7],
@@ -121,13 +124,14 @@ dimension_dict = {
 # Parameters for testing
 latent_dim = 128
 output_dim = dimension_dict["DECODER_INPUT_DIMS"][0]
-num_epochs = 1000
+num_epochs = 1
 batch_size = 8
+label_dim = 4
 key = random.PRNGKey(0)
 
 # Initialize the GAN and autoencoder
 key, gan_key, autoenc_key = random.split(key, 3)
-gan = GAN(latent_dim=latent_dim, output_dim=output_dim, key=gan_key)
+gan = GAN(latent_dim=latent_dim, output_dim=output_dim+label_dim, key=gan_key)
 
 # Assuming you have dimension_dict and label_dim defined as before
 autoencoder = Autoencoder(dimensions=dimension_dict, key=autoenc_key, label_dim=label_dim)
@@ -138,7 +142,7 @@ x = random.normal(key, (batch_size, 128, 9))  # Replace with your actual input d
 labels_one_hot = jax.nn.one_hot(random.randint(key, (batch_size,), 0, label_dim), label_dim)
 
 # Encode the data to get real latent vectors for training the GAN
-encoded_data = autoencoder.encoder(x, labels_one_hot)
+encoded_data = autoencoder.get_GAN_traindata(x, labels_one_hot)
 
 gen_opt_state = gan.gen_optimizer.init(gan.generator)
 disc_opt_state = gan.disc_optimizer.init(gan.discriminator)
@@ -164,10 +168,14 @@ for epoch in range(num_epochs):
 # Generate samples from the trained generator and decode them
 generated_latent_space = gan.generate_samples(num_samples=batch_size, key=gan_key)
 
-generated_latent_space = generated_latent_space.reshape(batch_size, 1, 8192)
-decoded_output = autoencoder.decoder(generated_latent_space, labels_one_hot)
+generated_latent_space = generated_latent_space.reshape(batch_size, 1, 8192+label_dim)
+decoded_output = autoencoder.decoder(generated_latent_space)
 
 # Evaluate the results (e.g., by checking shapes or displaying some information)
 print("Generated decoded output shape:", decoded_output.shape)
-print("Sample output (first item):", decoded_output[0])
+# print("Sample output (first item):", decoded_output[0])
+
+# %% visualize
+for i in range(batch_size):
+    visualize_triangle_soup(decoded_output[0], filename="whatever", multiple_angles=True)
 # %%
