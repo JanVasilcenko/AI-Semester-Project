@@ -38,9 +38,9 @@ def train_GAN(train_set, validation_set, filename):
         }
     autoencoder = load_model(filename, dimension_dict)
     # Parameters for testing
-    latent_dim = 128
+    latent_dim = 128*4
     output_dim = dimension_dict["DECODER_INPUT_DIMS"][0]
-    num_epochs = 1
+    num_epochs = 100
     batch_size = 8
     key = random.PRNGKey(0)
 
@@ -75,7 +75,7 @@ def train_GAN(train_set, validation_set, filename):
             (generator, discriminator)
         )
 
-        if epoch % 10 == 0:
+        if epoch % 1 == 0:
             print(f"Epoch {epoch}, Generator Loss: {gen_loss:.4f}, Discriminator Loss: {disc_loss:.4f}")
 
     # Generate samples from the trained generator and decode them
@@ -89,8 +89,8 @@ def train_GAN(train_set, validation_set, filename):
     # print("Sample output (first item):", decoded_output[0])
 
     # visualize
-    for i in range(batch_size):
-        visualize_triangle_soup(decoded_output[0], filename="whatever", multiple_angles=True)
+    #for i in range(batch_size):
+        #visualize_triangle_soup(decoded_output[0], filename="whatever", multiple_angles=True)
 # %%
 label_dict = Settings.LABEL_DICT
 label = "Tree"

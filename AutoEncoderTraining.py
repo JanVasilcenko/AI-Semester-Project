@@ -59,6 +59,7 @@ def train_fn(train_set, validation_set, model, num_epochs, key):
 
     # turn label list into one hots
     train_label_data = jnp.array(train_labels)
+    print(Settings.LABEL_DIM)
     train_label_1h = jax.nn.one_hot(train_label_data, Settings.LABEL_DIM)
 
 

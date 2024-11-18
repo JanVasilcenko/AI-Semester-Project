@@ -1,10 +1,11 @@
 #%% Imports
+from Settings import Settings
+
 from AutoEncoderTraining import train_auto_encoder, visualize_reconstructions
 from Utils import save_model, load_model
 from preprocessing import load_processed_data
 from DataSplit import split_data
 
-from Settings import Settings
 
 #%% train and validate auto encoder
 # label = "Combined"
@@ -59,5 +60,7 @@ dimension_dict = {
     "DECODER_OUTPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, 18]
     }
 
-model = train_auto_encoder(num_epochs=50, train_set=train, validation_set=validation, dimensions=dimension_dict)
+model = train_auto_encoder(num_epochs=2, train_set=train, validation_set=validation, dimensions=dimension_dict)
+
+save_model(model, "trained-models/test")
 # %%
