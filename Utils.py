@@ -29,15 +29,13 @@ def load_model(path, dimensions : dict):
 
     # Create a fresh model to load into, with the same structure as the saved model
     model = Autoencoder(
-        encoder_in_dims=dimensions["ENCODER_INPUT_DIMS"], 
-        encoder_out_dims=dimensions["ENCODER_OUTPUT_DIMS"],
-        decoder_in_dims=dimensions["DECODER_INPUT_DIMS"],
-        decoder_out_dims=dimensions["DECODER_OUTPUT_DIMS"],
-        key=key)
+        dimensions=dimensions,
+        key=key,
+        label_dim=Settings.LABEL_DIM)
     
     # Load model parameters from file
     model = eqx.tree_deserialise_leaves(path, model)
     return model
 
 def one_hot(labels):
-    labels = nn.one_hot(jnp.array(labels), len(Settings.LABEL_DICT))
+    return nn.one_hot(jnp.array(labels), Settings.LABEL_DIM)

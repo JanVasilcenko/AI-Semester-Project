@@ -59,11 +59,11 @@ def train_fn(train_set, validation_set, model, num_epochs, key):
 
     # turn label list into one hots
     train_label_data = jnp.array(train_labels)
-    train_label_1h = jax.nn.one_hot(train_label_data, len(Settings.LABEL_DICT))
+    train_label_1h = jax.nn.one_hot(train_label_data, Settings.LABEL_DIM)
 
 
     validation_label_data = jnp.array(validation_labels)
-    validation_label_1h = jax.nn.one_hot(validation_label_data, len(Settings.LABEL_DICT))
+    validation_label_1h = jax.nn.one_hot(validation_label_data, Settings.LABEL_DIM)
 
     # Initialize optimizer
     optimizer = optax.adam(Settings.LEARNING_RATE)
@@ -116,7 +116,7 @@ def train_auto_encoder(num_epochs : int, train_set, validation_set, dimensions :
     # Initialize the autoencoder
     model = Autoencoder(
         dimensions=dimensions,
-        label_dim=len(Settings.LABEL_DICT),
+        label_dim=Settings.LABEL_DIM,
         key=key)
 
     print()

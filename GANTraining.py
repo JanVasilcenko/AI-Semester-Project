@@ -1,4 +1,4 @@
-
+# %%
 from jax import random, vmap
 import jax.numpy as jnp
 import jax
@@ -8,6 +8,9 @@ from Utils import load_model, one_hot
 import equinox as eqx
 from VisualizeOBJ import visualize_triangle_soup
 from Settings import Settings
+# Temporary import
+from preprocessing import load_processed_data
+from DataSplit import split_data
 
 def train_GAN(train_set, validation_set, filename):
     
@@ -39,18 +42,11 @@ def train_GAN(train_set, validation_set, filename):
     output_dim = dimension_dict["DECODER_INPUT_DIMS"][0]
     num_epochs = 1
     batch_size = 8
-    label_dim = 4
     key = random.PRNGKey(0)
 
     # Initialize the GAN and autoencoder
     key, gan_key, autoenc_key = random.split(key, 3)
-    gan = GAN(latent_dim=latent_dim, output_dim=output_dim+label_dim, key=gan_key)
-
-
-    # Create dummy data to simulate training
-    # For real data, you would use actual encoded samples from your dataset
-    x = random.normal(key, (batch_size, 128, 9))  # Replace with your actual input data
-    labels_one_hot = jax.nn.one_hot(random.randint(key, (batch_size,), 0, label_dim), label_dim)
+    gan = GAN(latent_dim=latent_dim, output_dim=output_dim + Settings.LABEL_DIM, key=gan_key)
 
     # Unpack data and one-hot encode labels
     train_data, train_labels = train_set
@@ -85,14 +81,23 @@ def train_GAN(train_set, validation_set, filename):
     # Generate samples from the trained generator and decode them
     generated_latent_space = gan.generate_samples(num_samples=batch_size, key=gan_key)
 
-    generated_latent_space = generated_latent_space.reshape(batch_size, 1, 8192+label_dim)
+    generated_latent_space = generated_latent_space.reshape(batch_size, 1, hidden_size_7+Settings.LABEL_DIM)
     decoded_output = autoencoder.decoder(generated_latent_space)
 
     # Evaluate the results (e.g., by checking shapes or displaying some information)
     print("Generated decoded output shape:", decoded_output.shape)
     # print("Sample output (first item):", decoded_output[0])
 
-    # %% visualize
+    # visualize
     for i in range(batch_size):
         visualize_triangle_soup(decoded_output[0], filename="whatever", multiple_angles=True)
+# %%
+label_dict = Settings.LABEL_DICT
+label = "Tree"
+print(label_dict)
+data, labels = load_processed_data(input_filter=[label_dict[label]])
+
+train, validation, test = split_data(labels=labels, train_ratio=0.6, val_ratio=0.2, test_ratio=0.2, data=data)
+train_GAN(train_set=train, validation_set=validation, filename="trained-models/trees_18_11_2024")
+
 # %%
