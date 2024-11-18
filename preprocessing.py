@@ -1,4 +1,4 @@
-#%% Imports
+# %% Imports
 import pyassimp
 import jax.numpy as jnp
 import os
@@ -12,15 +12,23 @@ target_triangle_count = 64
 bins = 256
 
 #%% Preprocess data by loading them simplifying or subdividing models to have 100 triangles
-def load_processed_data(output_folder, target_triangles=100):
+def load_processed_data(output_folder, target_triangles=100, input_filter=[]):
     """Load all processed .pkl files and combine into an array of shape (num_files, target_triangles, 9)."""
     all_data = []
-    
+    labels = []
     # Loop through each file in the output folder
     for filename in os.listdir(output_folder):
         if filename.endswith('.pkl'):
             file_path = os.path.join(output_folder, filename)
             
+            try:
+                label = int(filename.split('_')[0])
+            except ValueError:
+                print(f"Skipping {filename}: unable to extract label")
+                continue
+
+            if input_filter and label not in input_filter:
+                continue
             # Load the file
             with open(file_path, 'rb') as f:
                 data = pickle.load(f)
@@ -28,13 +36,14 @@ def load_processed_data(output_folder, target_triangles=100):
                 # Ensure data is in the expected shape (100, 9)
                 if data.shape == (target_triangles, 9):
                     all_data.append(data)
+                    labels.append(label)
                 else:
                     print(f"Skipping {filename}: unexpected shape {data.shape}")
     
     # Convert list to a NumPy array with shape (num_files, 100, 9)
     combined_data = np.array(all_data)
     print(f"Combined data shape: {combined_data.shape}")
-    return combined_data
+    return combined_data, labels
 
 def subdivide_triangle(triangle):
     midpoints = [
