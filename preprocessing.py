@@ -11,8 +11,10 @@ import numpy as np
 target_triangle_count = 64
 bins = 256
 
+TEST = False
+
 #%% Preprocess data by loading them simplifying or subdividing models to have 100 triangles
-def load_processed_data(output_folder, target_triangles=100, input_filter=[]):
+def load_processed_data(output_folder="Models\Data", target_triangles=128, input_filter=[]):
     """Load all processed .pkl files and combine into an array of shape (num_files, target_triangles, 9)."""
     all_data = []
     labels = []
@@ -176,7 +178,7 @@ def load_all(target_triangle_count):
         process_folder(input_folder=category_dict, output_folder=output_folder, target_triangles=target_triangle_count, label=current_label)
         current_label += 1
     
-    with open("LABEL-DICT", 'wb') as f:
+    with open("LABEL-DICT.pkl", 'wb') as f:
         pickle.dump(label_dict, f, protocol=pickle.HIGHEST_PROTOCOL)
     
     return label_dict
@@ -193,5 +195,6 @@ def load_label_dict(target_triangle_count):
 def test():
     load_all(128)
 
-test()
+if TEST:
+    test()
 # %%

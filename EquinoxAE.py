@@ -140,6 +140,7 @@ class Decoder(eqx.Module):
                 # Concatenate labels to each group in the first layer
                 label_repeated = jnp.repeat(label_sample[None, :], x_sample.shape[0], axis=0)
                 x_sample = jnp.concatenate([x_sample, label_repeated], axis=-1)
+            
             x_sample = vmap(self.layers[0].mlp)(x_sample)
             x_sample = self.layers[0].func(x_sample)
 

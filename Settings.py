@@ -17,4 +17,6 @@ class Settings:
             else:
                 print("LABEL-DICT.pkl does not exist. LABEL_DICT will remain empty")
 
+        #return Settings.LABEL_DICT
+    
 Settings.load_label_dict()

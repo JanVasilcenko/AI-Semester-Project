@@ -10,6 +10,9 @@ import jax.tree_util as jtu
 import dataclasses
 
 from EquinoxAE import MLP, Autoencoder
+# import importlib
+# importlib.reload(Autoencoder)
+
 from VisualizeOBJ import visualize_triangle_soup
 
 class Generator(eqx.Module):
