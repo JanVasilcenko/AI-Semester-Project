@@ -9,6 +9,7 @@ import equinox as eqx
 import jax.numpy as jnp
 from jax import random
 
+from Utils import one_hot
 from EquinoxAE import Autoencoder
 from VisualizeOBJ import visualize_triangle_soup
 from preprocessing import load_processed_data, process_folder
@@ -59,7 +60,6 @@ def train_fn(train_set, validation_set, model, num_epochs, key):
 
     # turn label list into one hots
     train_label_data = jnp.array(train_labels)
-    print(Settings.LABEL_DIM)
     train_label_1h = jax.nn.one_hot(train_label_data, Settings.LABEL_DIM)
 
 
@@ -130,39 +130,23 @@ def train_auto_encoder(num_epochs : int, train_set, validation_set, dimensions :
     model = train_fn(
         train_set=train_set,
         validation_set=validation_set, 
-        model=model, 
+        model=model,
         num_epochs=num_epochs, 
         key=key)
     
     return model
 
 # for now label can only be a string, later when we train on all labels, this will be extended to also support lists
-def visualize_reconstructions(model, label : str, TEST=False):
+def visualize_reconstructions(model, data):
 
-    preprocessed_folder = "Models/" + label + "/PreprocessedModels"
-    input_folder = "Models/" + label + "/Models"
+    v_data, labels = data
+    v_data = jnp.array(v_data)
+    labels = one_hot(labels)
+    logits = model(v_data, labels)
 
-    assert os.path.isdir(preprocessed_folder), "Invalid label. Directory: " + preprocessed_folder + " doesnt exit"
-
-    if len(os.listdir(preprocessed_folder)) == 0:
-        process_folder(input_folder, preprocessed_folder, target_triangles=Settings.TRIANGLE_TARGET_COUNT)
-
-    train_data, test_data = load_processed_data(preprocessed_folder, target_triangles=Settings.TRIANGLE_TARGET_COUNT)
-    
-    data = None
-    logits = None
-    if TEST:
-        data = test_data
-    else:
-        data = train_data
-
-    logits = model(data)
-
-    for i, filename in enumerate(os.listdir(preprocessed_folder)):
-
-        f = os.path.join(preprocessed_folder, filename)
-        if os.path.isfile(f):
-            visualize_triangle_soup(np.array(logits[i]), "reconst-" + filename, multiple_angles=True)
-            visualize_triangle_soup(np.array(data[i]), "org-"+filename, multiple_angles=True)
+    for i in range(v_data.shape[0]):
+        visualize_triangle_soup(np.array(logits[i]), "reconst-" + str(i), multiple_angles=True)
+        visualize_triangle_soup(np.array(v_data[i]), "org-"  + str(i), multiple_angles=True)
         time.sleep(0.5)
+
 # %%

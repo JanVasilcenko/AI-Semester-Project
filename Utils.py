@@ -1,9 +1,8 @@
 import equinox as eqx
 from jax import random, nn
-from jax import numpy as jnp
-from Settings import Settings
-
+import jax.numpy as jnp
 from EquinoxAE import Autoencoder
+from Settings import Settings
 
 def save_model(model, path):
     """Save an Equinox model to a specified path."""
@@ -26,7 +25,7 @@ def load_model(path, dimensions : dict):
 
     # key doesnt matter since we set parameters anyway
     key = random.PRNGKey(0)
-
+    
     # Create a fresh model to load into, with the same structure as the saved model
     model = Autoencoder(
         dimensions=dimensions,
