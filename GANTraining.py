@@ -1,12 +1,16 @@
+
 from jax import random, vmap
+import jax.numpy as jnp
 import jax
 from GAN import GAN
 from EquinoxAE import Autoencoder
-from Utils import load_model
+from Utils import load_model, one_hot
 import equinox as eqx
 from VisualizeOBJ import visualize_triangle_soup
+from Settings import Settings
 
-def train_GAN():
+def train_GAN(train_set, validation_set, filename):
+    
 
     # Parameters
     batch_size = 8         # Number of samples in a batch
@@ -29,7 +33,7 @@ def train_GAN():
         "DECODER_INPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, hidden_size_1],
         "DECODER_OUTPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, 18]
         }
-
+    autoencoder = load_model(filename, dimension_dict)
     # Parameters for testing
     latent_dim = 128
     output_dim = dimension_dict["DECODER_INPUT_DIMS"][0]
@@ -42,16 +46,20 @@ def train_GAN():
     key, gan_key, autoenc_key = random.split(key, 3)
     gan = GAN(latent_dim=latent_dim, output_dim=output_dim+label_dim, key=gan_key)
 
-    # Assuming you have dimension_dict and label_dim defined as before
-    autoencoder = Autoencoder(dimensions=dimension_dict, key=autoenc_key, label_dim=label_dim)
 
     # Create dummy data to simulate training
     # For real data, you would use actual encoded samples from your dataset
     x = random.normal(key, (batch_size, 128, 9))  # Replace with your actual input data
     labels_one_hot = jax.nn.one_hot(random.randint(key, (batch_size,), 0, label_dim), label_dim)
 
+    # Unpack data and one-hot encode labels
+    train_data, train_labels = train_set
+    val_data, val_labels = validation_set
+    train_data, val_data = jnp.array(train_data), jnp.array(val_data)
+    train_labels, val_labels = one_hot(train_labels), one_hot(val_labels)
+
     # Encode the data to get real latent vectors for training the GAN
-    encoded_data = autoencoder.get_GAN_traindata(x, labels_one_hot)
+    encoded_data = autoencoder.get_GAN_traindata(train_data, train_labels)
 
     gen_opt_state = gan.gen_optimizer.init(gan.generator)
     disc_opt_state = gan.disc_optimizer.init(gan.discriminator)

@@ -1,5 +1,7 @@
 import equinox as eqx
-from jax import random
+from jax import random, nn
+from jax import numpy as jnp
+from Settings import Settings
 
 from EquinoxAE import Autoencoder
 
@@ -36,3 +38,6 @@ def load_model(path, dimensions : dict):
     # Load model parameters from file
     model = eqx.tree_deserialise_leaves(path, model)
     return model
+
+def one_hot(labels):
+    labels = nn.one_hot(jnp.array(labels), len(Settings.LABEL_DICT))
