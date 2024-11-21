@@ -3,12 +3,13 @@ from jax import random, nn
 import jax.numpy as jnp
 from EquinoxAE import Autoencoder
 from Settings import Settings
+from VAE import VariationalAutoencoder
 
 def save_model(model, path):
     """Save an Equinox model to a specified path."""
     eqx.tree_serialise_leaves(path, model)
 
-def load_model(path, dimensions : dict):
+def load_model(path, VAE=False):
     """Load an Equinox model from a specified path.
     
     Args:
@@ -27,10 +28,15 @@ def load_model(path, dimensions : dict):
     key = random.PRNGKey(0)
     
     # Create a fresh model to load into, with the same structure as the saved model
-    model = Autoencoder(
-        dimensions=dimensions,
-        key=key,
-        label_dim=Settings.LABEL_DIM)
+    if VAE:
+        model = VariationalAutoencoder(
+            key=key,
+            label_dim=Settings.LABEL_DIM
+        )
+    else:
+        model = Autoencoder(
+            key=key,
+            label_dim=Settings.LABEL_DIM)
     
     # Load model parameters from file
     model = eqx.tree_deserialise_leaves(path, model)
@@ -138,7 +144,7 @@ i8 788888       [88888^^ ooo ^^^^^;;77888^^^^;;7787^^^^ ^^;;;;  iiii;i78888888
                                               [788888888888888888888888]
                                               88888888888888888888888888
                                               ]8888888^iiiiiiiii^888888]
-                       Bob VanderClay           iiiiiiiiiiiiiiiiiiiiii
+                                                  iiiiiiiiiiiiiiiiiiiiii
                                                     ^^^^^^^^^^^^^
           
           """)
