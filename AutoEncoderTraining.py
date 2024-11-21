@@ -134,20 +134,18 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
     return model
 
 # for now label can only be a string, later when we train on all labels, this will be extended to also support lists
-def train_auto_encoder(num_epochs : int, train_set, validation_set, dimensions : dict, VAE=False):
+def train_auto_encoder(num_epochs : int, train_set, validation_set, VAE=False):
 
     key = random.PRNGKey(0)
 
     if (VAE):
         model = VariationalAutoencoder(
-            dimensions=dimensions,
             label_dim=Settings.LABEL_DIM,
             key=key
         )
     else:
         # Initialize the autoencoder
         model = Autoencoder(
-            dimensions=dimensions,
             label_dim=Settings.LABEL_DIM,
             key=key)
 
