@@ -4,6 +4,7 @@ import jax.numpy as jnp
 import numpy as np
 import equinox as eqx
 from jax import random, vmap
+from Settings import Settings
 
 from grouping import greedy_grouping, split_and_reshape
 
@@ -163,8 +164,9 @@ class Autoencoder(eqx.Module):
     encoder: Encoder
     decoder: Decoder
 
-    def __init__(self, dimensions, key, label_dim):
+    def __init__(self, key, label_dim):
         
+        dimensions = Settings.DIMENSIONS
         encoder_in_dims=dimensions["ENCODER_INPUT_DIMS"] 
         encoder_out_dims=dimensions["ENCODER_OUTPUT_DIMS"]
         decoder_in_dims=dimensions["DECODER_INPUT_DIMS"]
@@ -211,21 +213,6 @@ if DEBUG:
     features = 9 # Dimension of features per group
     label_dim = 4          # Number of classes (e.g., 'tree', 'gun', 'flower', 'chairs')
 
-    hidden_size_1 = 128
-    hidden_size_2 = 256
-    hidden_size_3 = 512
-    hidden_size_4 = 1024
-    hidden_size_5 = 2048
-    hidden_size_6 = 4096
-    hidden_size_7 = 8192
-
-    dimension_dict = {
-        "ENCODER_INPUT_DIMS": [features * 2, hidden_size_1 * 2, hidden_size_2 * 2, hidden_size_3 * 2, hidden_size_4 * 2, hidden_size_5 * 2, hidden_size_6 * 2],
-        "ENCODER_OUTPUT_DIMS": [hidden_size_1, hidden_size_2, hidden_size_3, hidden_size_4, hidden_size_5, hidden_size_6, hidden_size_7],
-        "DECODER_INPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, hidden_size_1],
-        "DECODER_OUTPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, 18]
-        }
-
     # Generate random input data x of shape (batch_size, num_groups, features)
     key, subkey = random.split(key)
     x = random.normal(subkey, (batch_size, num_groups, features))
@@ -240,7 +227,6 @@ if DEBUG:
     # Initialize the autoencoder
     key, subkey = random.split(key)
     autoencoder = Autoencoder(
-        dimensions=dimension_dict,
         key=subkey,
         label_dim=label_dim
     )
