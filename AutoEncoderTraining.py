@@ -11,6 +11,8 @@ from jax import random
 
 from Utils import one_hot
 from EquinoxAE import Autoencoder
+from VAE import VariationalAutoencoder
+
 from VisualizeOBJ import visualize_triangle_soup
 from preprocessing import load_processed_data, process_folder
 
@@ -27,19 +29,37 @@ def mse_loss(logits, labels):
     # custom error that regulates distance within triangles
     return jnp.mean((labels - logits) ** 2)
 
+def kl_divergence(mu, log_var):
+    # KL divergence between N(mu, sigma^2) and N(0, 1)
+    return -0.5 * jnp.sum(1 + log_var - jnp.square(mu) - jnp.exp(log_var), axis=-1)
+
+def reparameterize(mu, log_var, key):
+    std = jnp.exp(0.5 * log_var)  # Standard deviation
+    eps = random.normal(key, std.shape)  # Sample noise
+    return mu + eps * std  # Reparameterized sample
+
 # %% Training step
 def loss_fn(model, x, labels):
     """Compute the forward pass and loss."""
     logits = model(x, labels)
     return mse_loss(logits, x)
 
-def train_step(model, x, labels, optimizer, opt_state):
-    """Perform a single training step."""
-    loss, grads = eqx.filter_value_and_grad(loss_fn)(model, x, labels)
+def vae_loss_fn(model, x, labels, key):
+    """Compute the forward pass and loss."""
+    encoded_mu, encoded_log_var = model.encoder(x, labels)
+    z = reparameterize(encoded_mu, encoded_log_var, key)
+    decoded = model.decoder(z, labels)
+    recon_loss = mse_loss(decoded, x)
+    kl_loss = jnp.mean(kl_divergence(encoded_mu, encoded_log_var))
+    return recon_loss + kl_loss
 
-    # For debugging: print the gradients to ensure they're not zero
-    # Uncomment the next line if you want to print gradients
-    # jax.tree_util.tree_map(lambda g: print(f"Shape: {g.shape}, Values:\n{g}\n"), grads)
+def train_step(model, x, labels, optimizer, opt_state, key=None, VAE=False):
+    """Perform a single training step."""
+
+    if VAE:
+        loss, grads = eqx.filter_value_and_grad(vae_loss_fn)(model, x, labels, key=key)
+    else:
+        loss, grads = eqx.filter_value_and_grad(loss_fn)(model, x, labels)
 
     updates, opt_state = optimizer.update(grads, opt_state)
     model = eqx.apply_updates(model, updates)
@@ -48,7 +68,7 @@ def train_step(model, x, labels, optimizer, opt_state):
 
 # %% Main Training Loop
 
-def train_fn(train_set, validation_set, model, num_epochs, key):
+def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
     """Train the autoencoder model and plot training and test loss."""
 
     train_data, train_labels = train_set
@@ -83,7 +103,11 @@ def train_fn(train_set, validation_set, model, num_epochs, key):
             key, subkey = random.split(key)
 
             # Perform a single training step
-            batch_loss, model, opt_state = train_step(model, batch, train_label_1h, optimizer, opt_state)
+            if VAE:
+                batch_loss, model, opt_state = train_step(model, batch, train_label_1h, optimizer, opt_state, key=key, VAE=VAE)
+            else:
+                batch_loss, model, opt_state = train_step(model, batch, train_label_1h, optimizer, opt_state)
+
             epoch_loss += batch_loss
 
         # Compute average loss for the epoch and record it
@@ -110,15 +134,22 @@ def train_fn(train_set, validation_set, model, num_epochs, key):
     return model
 
 # for now label can only be a string, later when we train on all labels, this will be extended to also support lists
-def train_auto_encoder(num_epochs : int, train_set, validation_set, dimensions : dict):
+def train_auto_encoder(num_epochs : int, train_set, validation_set, dimensions : dict, VAE=False):
 
     key = random.PRNGKey(0)
 
-    # Initialize the autoencoder
-    model = Autoencoder(
-        dimensions=dimensions,
-        label_dim=Settings.LABEL_DIM,
-        key=key)
+    if (VAE):
+        model = VariationalAutoencoder(
+            dimensions=dimensions,
+            label_dim=Settings.LABEL_DIM,
+            key=key
+        )
+    else:
+        # Initialize the autoencoder
+        model = Autoencoder(
+            dimensions=dimensions,
+            label_dim=Settings.LABEL_DIM,
+            key=key)
 
     print()
     print("-------------------------------------------")
@@ -132,7 +163,8 @@ def train_auto_encoder(num_epochs : int, train_set, validation_set, dimensions :
         validation_set=validation_set, 
         model=model,
         num_epochs=num_epochs, 
-        key=key)
+        key=key,
+        VAE=VAE)
     
     return model
 
@@ -148,5 +180,6 @@ def visualize_reconstructions(model, data):
         visualize_triangle_soup(np.array(logits[i]), "reconst-" + str(i), multiple_angles=True)
         visualize_triangle_soup(np.array(v_data[i]), "org-"  + str(i), multiple_angles=True)
         time.sleep(0.5)
+
 
 # %%
