@@ -4,7 +4,7 @@ from jax import random, vmap
 import equinox as eqx
 from EquinoxAE import MLP, EncoderLayer, DecoderLayer
 from grouping import greedy_grouping, split_and_reshape
-
+from Settings import Settings
 
 class VAEEncoder(eqx.Module):
     """Encoder for the VAE that outputs mean and log-variance for a latent space."""
@@ -101,7 +101,8 @@ class VariationalAutoencoder(eqx.Module):
     decoder: VAEDecoder
     latent_dim: int
 
-    def __init__(self, dimensions, key, label_dim):
+    def __init__(self, key, label_dim):
+        dimensions = Settings.DIMENSIONS
         encoder_in_dims = dimensions["ENCODER_INPUT_DIMS"]
         encoder_out_dims = dimensions["ENCODER_OUTPUT_DIMS"]
         decoder_in_dims = dimensions["DECODER_INPUT_DIMS"]
