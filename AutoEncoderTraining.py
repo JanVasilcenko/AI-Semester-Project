@@ -71,20 +71,20 @@ def train_step(model, x, labels, optimizer, opt_state, key=None, VAE=False):
 def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
     """Train the autoencoder model and plot training and test loss."""
 
-    train_data, train_labels = train_set
-    validation_data, validation_labels = validation_set
+    train_data, train_labels = train_set 
 
     # todo move this cast to load_processed_data
     train_data = jnp.array(train_data)
-    validation_data = jnp.array(validation_data)
-
+    
     # turn label list into one hots
     train_label_data = jnp.array(train_labels)
     train_label_1h = jax.nn.one_hot(train_label_data, Settings.LABEL_DIM)
 
-
-    validation_label_data = jnp.array(validation_labels)
-    validation_label_1h = jax.nn.one_hot(validation_label_data, Settings.LABEL_DIM)
+    if validation_set is not None:
+        validation_data, validation_labels = validation_set
+        validation_data = jnp.array(validation_data)
+        validation_label_data = jnp.array(validation_labels)
+        validation_label_1h = jax.nn.one_hot(validation_label_data, Settings.LABEL_DIM)
 
     # Initialize optimizer
     optimizer = optax.adam(Settings.LEARNING_RATE)
@@ -100,10 +100,10 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
         for i in range(0, len(train_data), BATCH_SIZE):
             batch = train_data[i : i + BATCH_SIZE]
             labels = train_labels[i : i + BATCH_SIZE]
-            key, subkey = random.split(key)
-
+            
             # Perform a single training step
             if VAE:
+                key, subkey = random.split(key)
                 batch_loss, model, opt_state = train_step(model, batch, train_label_1h, optimizer, opt_state, key=key, VAE=VAE)
             else:
                 batch_loss, model, opt_state = train_step(model, batch, train_label_1h, optimizer, opt_state)
@@ -116,7 +116,7 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
         print(f"Epoch {epoch + 1}, Loss: {epoch_loss}")
 
         # Calculate and record test loss every VAL_INTERVAL epochs
-        if (epoch + 1) % VAL_INTERVAL == 0:
+        if (validation_set is not None) and (epoch + 1) % VAL_INTERVAL == 0:
             test_loss = loss_fn(model, validation_data, validation_label_1h)
             val_losses.append(test_loss)
             print(f"Test Loss at Epoch {epoch + 1}: {test_loss}")
