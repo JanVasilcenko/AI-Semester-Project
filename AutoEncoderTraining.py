@@ -130,7 +130,10 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
     # Plot training and test loss
     plt.figure(figsize=(10, 5))
     plt.plot(range(1, num_epochs + 1), train_losses, label="Training Loss")
-    plt.plot(range(1, num_epochs + 1, VAL_INTERVAL), val_losses, label="Test Loss", marker='o')
+
+    if(validation_set is not None):
+        plt.plot(range(1, num_epochs + 1, VAL_INTERVAL), val_losses, label="Test Loss", marker='o')
+        
     plt.xlabel("Epoch")
     plt.ylabel("Loss")
     plt.legend()
