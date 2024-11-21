@@ -117,7 +117,11 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
 
         # Calculate and record test loss every VAL_INTERVAL epochs
         if (epoch + 1) % VAL_INTERVAL == 0:
-            test_loss = loss_fn(model, validation_data, validation_label_1h)
+            if VAE:
+                test_loss = vae_loss_fn(model, validation_data, validation_label_1h, key=key)
+            else:
+                test_loss = loss_fn(model, validation_data, validation_label_1h)
+
             val_losses.append(test_loss)
             print(f"Test Loss at Epoch {epoch + 1}: {test_loss}")
 
