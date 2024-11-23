@@ -54,8 +54,8 @@ class VAEEncoder(eqx.Module):
         # Apply the layers using vmap over the batch dimension
         x = vmap(apply_layers)(x, labels)
 
-        mean = vmap(vmap(self.mean_mlp))(x)  # Apply mean_mlp to each group in every batch
-        logvar = vmap(vmap(self.logvar_mlp))(x)  # Apply logvar_mlp to each group in every batch
+        mean = vmap(vmap(self.mean_mlp))(x, activation_fn=None)  # Apply mean_mlp to each group in every batch
+        logvar = vmap(vmap(self.logvar_mlp))(x, activation_fn=None)  # Apply logvar_mlp to each group in every batch
         return mean, logvar
 
 

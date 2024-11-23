@@ -90,7 +90,7 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
     optimizer = optax.adam(Settings.LEARNING_RATE)
     opt_state = optimizer.init(eqx.filter(model, eqx.is_inexact_array))
 
-    VAL_INTERVAL = 5
+    VAL_INTERVAL = 50
     train_losses = []
     val_losses = []
 
@@ -125,7 +125,7 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
                 test_loss = loss_fn(model, validation_data, validation_label_1h)
 
             val_losses.append(test_loss)
-            print(f"Test Loss at Epoch {epoch + 1}: {test_loss}")
+            print(f"Validation Loss at Epoch {epoch + 1}: {test_loss}")
 
     # Plot training and test loss
     plt.figure(figsize=(10, 5))
@@ -173,12 +173,15 @@ def train_auto_encoder(num_epochs : int, train_set, validation_set, VAE=False):
     return model
 
 # for now label can only be a string, later when we train on all labels, this will be extended to also support lists
-def visualize_reconstructions(model, data):
+def visualize_reconstructions(model, data, VAE=False):
 
     v_data, labels = data
     v_data = jnp.array(v_data)
     labels = one_hot(labels)
-    logits = model(v_data, labels)
+    if VAE:
+        logits, _, _ = model(v_data, labels)
+    else:
+        logits = model(v_data, labels)
 
     for i in range(v_data.shape[0]):
         visualize_triangle_soup(np.array(logits[i]), "reconst-" + str(i), multiple_angles=True)

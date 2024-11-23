@@ -30,9 +30,11 @@ class MLP(eqx.Module):
             for in_dim, out_dim, k in zip(dims[:-1], dims[1:], keys)
         ]
 
-    def __call__(self, x):
+    def __call__(self, x, activation_fn=jax.nn.tanh):
         for i, layer in enumerate(self.layers[:-1]):
-            x = jax.nn.tanh(layer(x))
+            
+            if activation_fn is not None:
+                x = activation_fn(layer(x))
         
         x = self.layers[-1](x)
         return x

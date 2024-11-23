@@ -17,10 +17,10 @@ class Settings:
     hidden_size_1 = 128
     hidden_size_2 = 256
     hidden_size_3 = 512
-    hidden_size_4 = 512
-    hidden_size_5 = 1024
-    hidden_size_6 = 2048
-    hidden_size_7 = 4096
+    hidden_size_4 = 512*2
+    hidden_size_5 = 1024*2
+    hidden_size_6 = 2048*2
+    hidden_size_7 = 4096*2
     LATENT_DIM = hidden_size_7
 
     DIMENSIONS = {
