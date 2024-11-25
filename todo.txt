@@ -10,3 +10,6 @@
 	- parameters
 	- stuff
 	
+
+- Adding a save settings functionality for each model
+  (probably just a dictionary of all the settings used)

@@ -95,8 +95,6 @@ def plot_obj_default(file_path):
     # Show the plot
     plotter.show(cpos="zx")
 
-# Example testing
-# plot_obj_default('Example_Model_Apple.obj')
  
  #%% 
 def get_adjusted_camera_position(mesh):
@@ -113,6 +111,8 @@ def plot_with_rotated_views(file_path, angles=[0, 45, 135, 180, 225, 280]):
     
     Args:
         file_path (str): Path to the .obj file.
+
+        angles (list): Preset of angles for camera rotation.
     """
     # Load the .obj file
     mesh = pv.read(file_path)
