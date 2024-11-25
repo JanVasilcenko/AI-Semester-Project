@@ -27,19 +27,20 @@ train_set, validation_set, test_set = split_data(data, labels, train_ratio=0.8, 
 
 """
 # %% Training
-model = train_auto_encoder(num_epochs=500,
+"""model = train_auto_encoder(num_epochs=500,
     train_set=train_set,
     validation_set=None)
 
-
+"""
 # %%
-save_model(model, "trained-models/Overfit_test_25-11-24")
+# save_model(model, "trained-models/Overfit_test_25-11-24")
+model = load_model("trained-models/Overfit_test_25-11-24")
 # %%
 visualize_reconstructions(model, train_set)
 
 # %%
 import jax.numpy as jnp
-index = 20
+index = 19
 m, l = train_set[0][index], train_set[1][index]
 m = np.array(m)
 v_data = jnp.array(np.expand_dims(m, axis=0))
@@ -52,14 +53,14 @@ logits = model.decoder(latent, labels) # Note: fix unattended error when not pas
 visualize_triangle_soup(np.array(logits), "reconst-" + str(index), multiple_angles=True)
 visualize_triangle_soup(np.array(m), "org-"  + str(index), multiple_angles=True)
 # %%
-indices = [11, 20]
+indices = [19, 35]
 D, L = np.array(train_set[0])[indices], np.array(train_set[1])[indices]
 
 v_data = jnp.array(D)
 labels = one_hot(L)
 latent = model.encoder(v_data, labels)
-interpolated_latent = interpolate_latent_vectors(latent[0], latent[1], ratio=0.0)
-label = interpolate_latent_vectors(labels[0], labels[1], ratio=0.0)
+interpolated_latent = interpolate_latent_vectors(latent[0], latent[1], ratio=1.0)
+label = interpolate_latent_vectors(labels[0], labels[1], ratio=1.0)
 logits = model.decoder(np.expand_dims(interpolated_latent, axis=0), np.expand_dims(label, axis=0))
 
 
