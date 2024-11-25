@@ -12,4 +12,8 @@
 	
 
 - Adding a save settings functionality for each model
-  (probably just a dictionary of all the settings used)
+  (as a class inheriting from )
+
+
+- Get the autoencoder to generalize 
+
