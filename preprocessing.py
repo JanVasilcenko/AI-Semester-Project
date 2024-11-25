@@ -11,7 +11,7 @@ import numpy as np
 target_triangle_count = 64
 bins = 256
 
-TEST = True
+TEST = False
 
 #%% Preprocess data by loading them simplifying or subdividing models to have 100 triangles
 def load_processed_data(output_folder="Models\Data", target_triangles=128, input_filter=[]):

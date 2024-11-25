@@ -6,12 +6,12 @@ from DataSplit import split_data
 
 from Settings import Settings
 
-epic_start()
+# epic_start()
 
 #%% train (V)AE
 
 label_dict = Settings.LABEL_DICT
-label = "Tree"
+label = "Potions"
 data, labels = load_processed_data(input_filter=[label_dict[label]])
 # data, labels = load_processed_data(input_filter=[label_dict["Tree"]])
 

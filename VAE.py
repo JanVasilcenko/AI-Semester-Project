@@ -55,8 +55,11 @@ class VAEEncoder(eqx.Module):
 
         mean = vmap(vmap(self.mean_mlp))(x, activation_fn=None)  # Apply mean_mlp to each group in every batch
         logvar = vmap(vmap(self.logvar_mlp))(x, activation_fn=None)  # Apply logvar_mlp to each group in every batch
+        
+        # Clip logvar to prevent extreme values
+        logvar = jnp.clip(logvar, -10.0, 10.0)
+        
         return mean, logvar
-
 
 class VAEDecoder(eqx.Module):
     """Decoder for the VAE."""
@@ -87,14 +90,8 @@ class VAEDecoder(eqx.Module):
             
             # Process through layers
             for i,layer in enumerate(self.layers):
-
-                if i == len(self.layers)-1:
-                    z_sample = vmap(layer.mlp)(z_sample, activation_fn=None)
-                else:
-                    z_sample = vmap(layer.mlp)(z_sample)
-
+                z_sample = vmap(layer.mlp)(z_sample)
                 z_sample = layer.func(z_sample)
-
 
             return z_sample
 
@@ -133,7 +130,17 @@ class VariationalAutoencoder(eqx.Module):
     def reparameterize(self, mean, logvar):
         """Applies the reparameterization trick: z = mean + eps * sqrt(var)."""
         eps = random.normal(key=random.PRNGKey(0), shape=mean.shape)
+
+        # Clip logvar to avoid extremely large values causing instability
+        logvar = jnp.clip(logvar, -10.0, 10.0)  # Example clip range, adjust as needed
+
+        # Standard deviation = sqrt(exp(logvar)), using jnp.exp to avoid overflow/underflow
         std = jnp.exp(0.5 * logvar)
+        
+        # Clip the standard deviation to avoid extreme values (too large or small)
+        std = jnp.clip(std, 1e-6, 1e6)  # Clamp std to be in a reasonable range
+
+        # Apply the reparameterization trick
         return mean + eps * std
 
     def __call__(self, x, labels):
