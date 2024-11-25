@@ -155,8 +155,8 @@ class Decoder(eqx.Module):
                 debug("After splitting: ", x_sample.shape)
             return x_sample
 
-        print(x.shape)
-        print(labels.shape)
+        debug(x.shape)
+        debug(labels.shape)
         # Apply the layers using vmap over the batch dimension
         x = vmap(apply_layers)(x, labels)
         debug("Decoder done")

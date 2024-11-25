@@ -10,3 +10,10 @@
 	- parameters
 	- stuff
 	
+
+- Adding a save settings functionality for each model
+  (as a class inheriting from )
+
+
+- Get the autoencoder to generalize 
+
