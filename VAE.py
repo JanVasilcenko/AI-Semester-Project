@@ -86,9 +86,16 @@ class VAEDecoder(eqx.Module):
             z_sample = jnp.concatenate([z_sample, label_repeated], axis=-1)
             
             # Process through layers
-            for layer in self.layers:
-                z_sample = vmap(layer.mlp)(z_sample)
+            for i,layer in enumerate(self.layers):
+
+                if i == len(self.layers)-1:
+                    z_sample = vmap(layer.mlp)(z_sample, activation_fn=None)
+                else:
+                    z_sample = vmap(layer.mlp)(z_sample)
+
                 z_sample = layer.func(z_sample)
+
+
             return z_sample
 
         # Apply the layers using vmap over the batch dimension

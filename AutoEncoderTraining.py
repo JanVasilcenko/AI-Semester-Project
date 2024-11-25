@@ -18,14 +18,15 @@ from preprocessing import load_processed_data, process_folder
 
 from Settings import Settings
 
-BATCH_SIZE = 64
+BATCH_SIZE = 32
 FEATURES = 9
-NUMBER_BINS = 256
 GROUPS = Settings.TRIANGLE_TARGET_COUNT
+CYCLE_LENGTH = 100  # Number of epochs per cycle
+MAX_BETA = 1.0  # Maximum KL weight
+
 
 # %% Loss function
 def mse_loss(logits, labels):
-    labels = (labels - NUMBER_BINS / 2) / (NUMBER_BINS / 2)
     # custom error that regulates distance within triangles
     return jnp.mean((labels - logits) ** 2)
 
@@ -38,26 +39,37 @@ def reparameterize(mu, log_var, key):
     eps = random.normal(key, std.shape)  # Sample noise
     return mu + eps * std  # Reparameterized sample
 
+def cyclical_annealing(epoch):
+    """Cyclical annealing schedule for KL weight.
+    
+    Args:
+        epoch: Current epoch.
+    Returns:
+        Beta value for KL divergence at the current epoch.
+    """
+    cycle_position = (epoch % CYCLE_LENGTH) / CYCLE_LENGTH
+    return MAX_BETA * max(0, (1 - abs(2 * cycle_position - 1)))
+
 # %% Training step
 def loss_fn(model, x, labels):
     """Compute the forward pass and loss."""
     logits = model(x, labels)
     return mse_loss(logits, x)
 
-def vae_loss_fn(model, x, labels, key):
-    """Compute the forward pass and loss."""
+def vae_loss_fn(model, x, labels, key, kl_weight=1.0):
+    """Compute the forward pass and loss for the VAE with adjustable KL weight."""
     encoded_mu, encoded_log_var = model.encoder(x, labels)
     z = reparameterize(encoded_mu, encoded_log_var, key)
     decoded = model.decoder(z, labels)
-    recon_loss = mse_loss(decoded, x)
-    kl_loss = jnp.mean(kl_divergence(encoded_mu, encoded_log_var))
-    return recon_loss + kl_loss
+    recon_loss = mse_loss(decoded, x)  # Reconstruction loss
+    kl_loss = jnp.mean(kl_divergence(encoded_mu, encoded_log_var))  # KL divergence loss
+    return recon_loss + kl_weight * kl_loss
 
-def train_step(model, x, labels, optimizer, opt_state, key=None, VAE=False):
+def train_step(model, x, labels, optimizer, opt_state, key=None, VAE=False, kl_weight=None):
     """Perform a single training step."""
 
     if VAE:
-        loss, grads = eqx.filter_value_and_grad(vae_loss_fn)(model, x, labels, key=key)
+        loss, grads = eqx.filter_value_and_grad(vae_loss_fn)(model, x, labels, kl_weight=kl_weight, key=key)
     else:
         loss, grads = eqx.filter_value_and_grad(loss_fn)(model, x, labels)
 
@@ -97,13 +109,14 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
     # Training loop
     for epoch in range(num_epochs):
         epoch_loss = 0
+        kl_weight = cyclical_annealing(epoch)
         for i in range(0, len(train_data), BATCH_SIZE):
             batch = train_data[i : i + BATCH_SIZE]
             batched_labels = train_label_1h[i : i + BATCH_SIZE]
             # Perform a single training step
             if VAE:
                 key, subkey = random.split(key)
-                batch_loss, model, opt_state = train_step(model, batch, batched_labels, optimizer, opt_state, key=key, VAE=VAE)
+                batch_loss, model, opt_state = train_step(model, batch, batched_labels, optimizer, opt_state, key=key, VAE=VAE, kl_weight=kl_weight)
             else:
                 batch_loss, model, opt_state = train_step(model, batch, batched_labels, optimizer, opt_state)
 
@@ -112,14 +125,12 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
         # Compute average loss for the epoch and record it
         epoch_loss /= (len(train_data) / BATCH_SIZE)
         train_losses.append(epoch_loss)
-        print(f"Epoch {epoch + 1}, Loss: {epoch_loss}")
+        print(f"Epoch {epoch + 1}, Loss: {epoch_loss}, KL_Weight: {kl_weight}")
 
         # Calculate and record test loss every VAL_INTERVAL epochs
-
-
         if (validation_set is not None) and (epoch + 1) % VAL_INTERVAL == 0:
             if VAE:
-                test_loss = vae_loss_fn(model, validation_data, validation_label_1h, key=key)
+                test_loss = vae_loss_fn(model, validation_data, validation_label_1h, key=key, kl_weight=kl_weight)
             else:
                 test_loss = loss_fn(model, validation_data, validation_label_1h)
 

@@ -137,7 +137,7 @@ def load_and_process_fbx(file_path, target_triangles=100, num_bins=256, show_det
         
         discrete_triangles = jnp.digitize(normalized_triangles, bins) - 1
 
-    return np.array(discrete_triangles)
+    return np.array(normalized_triangles)
 
 def process_folder(input_folder, output_folder, label : int, target_triangles=100, num_bins=256, show_details=False):
     print("Preprocessing models:", input_folder)
