@@ -39,7 +39,6 @@ class VAEEncoder(eqx.Module):
     def __call__(self, x, labels):
         # x is of shape (batch_size, groups, features)
         # labels is of shape (batch_size, label_dim)
-
         def apply_layers(x_sample, label_sample):
             # Concatenate labels to each group in the first layer
             label_repeated = jnp.repeat(label_sample[None, :], x_sample.shape[0], axis=0)

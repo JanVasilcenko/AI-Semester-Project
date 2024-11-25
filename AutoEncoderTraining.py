@@ -99,14 +99,13 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
         epoch_loss = 0
         for i in range(0, len(train_data), BATCH_SIZE):
             batch = train_data[i : i + BATCH_SIZE]
-            labels = train_labels[i : i + BATCH_SIZE]
-            
+            batched_labels = train_label_1h[i : i + BATCH_SIZE]
             # Perform a single training step
             if VAE:
                 key, subkey = random.split(key)
-                batch_loss, model, opt_state = train_step(model, batch, train_label_1h, optimizer, opt_state, key=key, VAE=VAE)
+                batch_loss, model, opt_state = train_step(model, batch, batched_labels, optimizer, opt_state, key=key, VAE=VAE)
             else:
-                batch_loss, model, opt_state = train_step(model, batch, train_label_1h, optimizer, opt_state)
+                batch_loss, model, opt_state = train_step(model, batch, batched_labels, optimizer, opt_state)
 
             epoch_loss += batch_loss
 
