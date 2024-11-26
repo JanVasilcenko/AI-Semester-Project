@@ -15,7 +15,7 @@
   (as a class inheriting from )
 
 
-- Get the autoencoder to generalize 
+- Get the autoencoder to generalize (Data augmentation, shuffling during training, drop-out)
 
 - Add seed based randomness to data shuffling for reproducability
 
