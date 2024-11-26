@@ -18,3 +18,5 @@
 - Get the autoencoder to generalize 
 
 - Add seed based randomness to data shuffling for reproducability
+
+- Test by removing binning

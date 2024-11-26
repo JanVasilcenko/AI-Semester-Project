@@ -160,10 +160,17 @@ class Decoder(eqx.Module):
         debug("Decoder done")
         return x
 
+class Config(eqx.Module):
+    config : dict
+    def __init__(learning_rate):
+        config = {
+            "Learning Rate" : learning_rate
+        }
+
 class Autoencoder(eqx.Module):
     encoder: Encoder
     decoder: Decoder
-
+    config: Config
     def __init__(self, key, label_dim):
         
         dimensions = Settings.DIMENSIONS
@@ -184,6 +191,9 @@ class Autoencoder(eqx.Module):
             output_dims=decoder_out_dims,
             key=key2,
             label_dim=label_dim
+        )
+        self.config = Config(
+            learning_rate=Settings.LEARNING_RATE
         )
 
     def __call__(self, x, labels):
