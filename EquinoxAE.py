@@ -5,6 +5,7 @@ import numpy as np
 import equinox as eqx
 from jax import random, vmap
 from Settings import Settings
+import os
 
 from grouping import greedy_grouping, split_and_reshape
 
@@ -161,23 +162,43 @@ class Decoder(eqx.Module):
         return x
 
 class Config(eqx.Module):
-    config : dict
-    def __init__(learning_rate):
-        config = {
-            "Learning Rate" : learning_rate
-        }
+    target_triangles: int
+    learning_rate: float
+    dimensions: dict[str, jnp.ndarray]  
+
+    def __init__(self, learning_rate: float, target_triangles: int, dims={}):
+        self.learning_rate = learning_rate
+        self.target_triangles = target_triangles
+        # Convert dimensions into JAX-compatible arrays
+        self.dimensions = {k: jnp.array(v) for k, v in (dims or Settings.DIMENSIONS).items()}
+
+    @classmethod
+    def default(cls):
+        default_dims = Settings.DIMENSIONS
+        return cls(
+            learning_rate=Settings.LEARNING_RATE,
+            target_triangles=Settings.TRIANGLE_TARGET_COUNT,
+            dims=default_dims
+        )
+# Legacy version before config module
+class OldAutoencoder(eqx.Module):
+    encoder: Encoder
+    decoder: Decoder
 
 class Autoencoder(eqx.Module):
     encoder: Encoder
     decoder: Decoder
     config: Config
-    def __init__(self, key, label_dim):
+    
+    def __init__(self, key, label_dim, config=None):
+        self.config = config or Config.default()  # Use provided config or default
         
-        dimensions = Settings.DIMENSIONS
-        encoder_in_dims=dimensions["ENCODER_INPUT_DIMS"] 
-        encoder_out_dims=dimensions["ENCODER_OUTPUT_DIMS"]
-        decoder_in_dims=dimensions["DECODER_INPUT_DIMS"]
-        decoder_out_dims=dimensions["DECODER_OUTPUT_DIMS"]
+        # Extract dimensions from the config
+        dimensions = self.config.dimensions
+        encoder_in_dims = dimensions["ENCODER_INPUT_DIMS"]
+        encoder_out_dims = dimensions["ENCODER_OUTPUT_DIMS"]
+        decoder_in_dims = dimensions["DECODER_INPUT_DIMS"]
+        decoder_out_dims = dimensions["DECODER_OUTPUT_DIMS"]
 
         key1, key2 = random.split(key)
         self.encoder = Encoder(
@@ -192,10 +213,7 @@ class Autoencoder(eqx.Module):
             key=key2,
             label_dim=label_dim
         )
-        self.config = Config(
-            learning_rate=Settings.LEARNING_RATE
-        )
-
+        
     def __call__(self, x, labels):
         encoded = self.encoder(x, labels)
         decoded = self.decoder(encoded, labels)
@@ -203,6 +221,12 @@ class Autoencoder(eqx.Module):
     
     def get_GAN_traindata(self, x, labels):
         return self.encoder.get_GAN_traindata(x, labels)
+    
+    """dimensions = Settings.DIMENSIONS
+        encoder_in_dims=dimensions["ENCODER_INPUT_DIMS"] 
+        encoder_out_dims=dimensions["ENCODER_OUTPUT_DIMS"]
+        decoder_in_dims=dimensions["DECODER_INPUT_DIMS"]
+        decoder_out_dims=dimensions["DECODER_OUTPUT_DIMS"]"""
 
 if DEBUG:
     import jax

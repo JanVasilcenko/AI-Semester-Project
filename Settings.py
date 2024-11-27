@@ -11,11 +11,10 @@ class Settings:
     TRIANGLE_TARGET_COUNT = 64*2
     LABEL_DICT = {}
     LABEL_DIM = -1
-
     DEBUG = True
 
     hidden_size_1 = 128
-    hidden_size_2 = 256
+    hidden_size_2 = 256 
     hidden_size_3 = 512
     hidden_size_4 = 512
     hidden_size_5 = 1024

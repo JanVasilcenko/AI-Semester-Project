@@ -1,9 +1,10 @@
 import equinox as eqx
 from jax import random, nn
 import jax.numpy as jnp
-from EquinoxAE import Autoencoder
+from EquinoxAE import Autoencoder, OldAutoencoder, Encoder, Decoder, Config
 from Settings import Settings
 from VAE import VariationalAutoencoder
+import os
 
 def save_model(model, path):
     """Save an Equinox model to a specified path."""
