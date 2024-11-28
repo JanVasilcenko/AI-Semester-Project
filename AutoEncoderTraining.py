@@ -18,12 +18,61 @@ from preprocessing import load_processed_data, process_folder
 
 from Settings import Settings
 
-BATCH_SIZE = 32
+BATCH_SIZE = 100
 FEATURES = 9
 GROUPS = Settings.TRIANGLE_TARGET_COUNT
-CYCLE_LENGTH = 2000  # Number of epochs per cycle
+CYCLE_LENGTH = 100  # Number of epochs per cycle
 MAX_BETA = 1.0  # Maximum KL weight
 
+
+def mse_loss(x, x_reconstructed):
+    """Reconstruction loss: Mean Squared Error."""
+    return jnp.mean((x - x_reconstructed) ** 2)
+
+def gaussian_kernel(x, y, sigma):
+    """
+    Computes the Gaussian kernel between two tensors x and y.
+
+    Args:
+        x: Tensor of shape (batch_size, 1, features)
+        y: Tensor of shape (batch_size, 1, features)
+        sigma: Kernel bandwidth (scalar)
+
+    Returns:
+        Tensor of shape (batch_size, batch_size) representing pairwise Gaussian kernel values.
+    """
+    # Remove singleton dimensions for pairwise computation
+    x = x.squeeze(axis=1)  # Shape (batch_size, features)
+    y = y.squeeze(axis=1)  # Shape (batch_size, features)
+    
+    # Compute pairwise squared distances
+    x_norm = jnp.sum(x**2, axis=-1, keepdims=True)  # Shape (batch_size, 1)
+    y_norm = jnp.sum(y**2, axis=-1, keepdims=True).T  # Shape (1, batch_size)
+    pairwise_dists = x_norm + y_norm - 2 * jnp.dot(x, y.T)  # Shape (batch_size, batch_size)
+
+    # Apply Gaussian kernel
+    return jnp.exp(-pairwise_dists / (2 * sigma**2))
+
+def mmd_loss(z, prior_samples, sigma=1.0):
+    """Maximum Mean Discrepancy loss."""
+    batch_size = z.shape[0]
+    k_z_z = gaussian_kernel(z, z, sigma)
+    k_z_prior = gaussian_kernel(z, prior_samples, sigma)
+    k_prior_prior = gaussian_kernel(prior_samples, prior_samples, sigma)
+
+    # MMD formula: Expectation over the kernels
+    mmd = (
+        jnp.sum(k_z_z) / (batch_size ** 2)
+        + jnp.sum(k_prior_prior) / (batch_size ** 2)
+        - 2 * jnp.sum(k_z_prior) / (batch_size ** 2)
+    )
+    return mmd
+
+def wasserstein_loss(x, x_reconstructed, z, prior_samples, lambda_reg=10.0, sigma=1.0):
+    """Compute Wasserstein loss for an autoencoder."""
+    recon_loss = mse_loss(x, x_reconstructed)  # Reconstruction loss
+    reg_loss = mmd_loss(z, prior_samples, sigma)  # Regularization term
+    return recon_loss + lambda_reg * reg_loss
 
 # %% Loss function
 def mse_loss(logits, labels):
@@ -49,7 +98,7 @@ def cyclical_annealing(epoch):
     """
 
     # block kl completely for the first X
-    blocking_epochs = 100
+    blocking_epochs = 0
     if epoch < blocking_epochs:
         return 0
 
@@ -66,30 +115,27 @@ def latent_l2_penalty(z):
     """Encourages latent variables to stay close to zero."""
     return jnp.mean(jnp.sum(z**2, axis=-1))
 
-def vae_loss_fn(model, x, labels, key, kl_weight=1.0):
-    """Compute the forward pass and loss for the VAE with adjustable KL weight."""
+def vae_loss_fn(model, x, labels, key, kl_weight=1.0, lambda_reg=10.0, sigma=1.0):
+    """Compute the forward pass and loss for the VAE with Wasserstein regularization."""
+    # Forward pass
     encoded_mu, encoded_log_var = model.encoder(x, labels)
     z = reparameterize(encoded_mu, encoded_log_var, key)
-
-    # jax.debug.print("Mean |z|: {}", jnp.mean(jnp.linalg.norm(z, axis=-1)))
-    # jax.debug.print("Max |z|: {}", jnp.max(jnp.linalg.norm(z, axis=-1)))
-
     decoded = model.decoder(z, labels)
-    recon_loss = mse_loss(decoded, x)  # Reconstruction loss
-    kl_loss = jnp.mean(kl_divergence(encoded_mu, encoded_log_var))  # KL divergence loss
-
-    # Latent space L2 penalty
-    l2_penalty = latent_l2_penalty(z)
-
-    reg_weight = 0
-
-    total_loss =  recon_loss + kl_weight * kl_loss + reg_weight * l2_penalty
-
-    jax.debug.print("Recon Loss: {0} - KL Loss: {1} - weighted KL Loss: {2} - Sum: {3}", recon_loss, kl_loss, kl_loss * kl_weight, total_loss)
-    # jax.debug.print("KL Loss: {}", kl_loss)
-    # jax.debug.print("L2 penalty: {}", reg_weight * l2_penalty)
+    
+    # Reconstruction loss
+    recon_loss = mse_loss(decoded, x)  
+    
+    # Wasserstein loss via MMD
+    prior_samples = random.normal(key, z.shape)  # Prior samples (e.g., Gaussian)
+    wasserstein_reg = mmd_loss(z, prior_samples, sigma=sigma)  # Compute MMD regularization
 
     # Total loss
+    total_loss = recon_loss + lambda_reg * wasserstein_reg
+
+    # Optional debug prints
+    jax.debug.print("Recon Loss: {0} - Wasserstein Reg: {1} - Total Loss: {2}", 
+                    recon_loss, wasserstein_reg, total_loss)
+
     return total_loss
 
 def train_step(model, x, labels, optimizer, opt_state, key=None, VAE=False, kl_weight=None):
