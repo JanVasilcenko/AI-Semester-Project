@@ -3,6 +3,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import equinox as eqx
+import equinox.nn as nn
 from jax import random, vmap
 from Settings import Settings
 
@@ -22,20 +23,23 @@ def debug(*args):
 
 class MLP(eqx.Module):
     layers: list
+    dropout: float
 
-    def __init__(self, dims, key):
+    def __init__(self, dims, key, dropout = 0.05):
         keys = random.split(key, len(dims) - 1)
         self.layers = [
             eqx.nn.Linear(in_dim, out_dim, key=k)
             for in_dim, out_dim, k in zip(dims[:-1], dims[1:], keys)
         ]
+        self.dropout = dropout
 
     def __call__(self, x, activation_fn=jax.nn.tanh):
         for i, layer in enumerate(self.layers[:-1]):
             
+            nn.BatchNorm()(x)
             if activation_fn is not None:
                 x = activation_fn(layer(x))
-        
+            x = nn.Dropout(self.dropout, key = key)(x)
         x = self.layers[-1](x)
         return x
 
@@ -196,6 +200,21 @@ class Autoencoder(eqx.Module):
     def get_GAN_traindata(self, x, labels):
         return self.encoder.get_GAN_traindata(x, labels)
 
+def chamfer_distance(points1, points2):
+        # Compute pairwise distances
+        diff = jnp.expand_dims(points1, axis=2) - jnp.expand_dims(points2, axis=1)  # Shape: (batch_size, num_points, num_points, dim)
+        distances = jnp.sum(diff**2, axis=-1)  # Shape: (batch_size, num_points, num_points)
+
+        # For each point in points1, find the nearest neighbor in points2
+        min_distances1 = jnp.min(distances, axis=-1)  # Shape: (batch_size, num_points)
+
+        # For each point in points2, find the nearest neighbor in points1
+        min_distances2 = jnp.min(distances, axis=-2)  # Shape: (batch_size, num_points)
+
+        # Sum both directions and average over the batch
+        chamfer_dist = jnp.mean(min_distances1) + jnp.mean(min_distances2)
+        return chamfer_dist
+
 if DEBUG:
     import jax
     import jax.numpy as jnp
@@ -237,7 +256,8 @@ if DEBUG:
     decoded = autoencoder(x, labels_one_hot)
 
     # Compute the reconstruction loss (Mean Squared Error)
-    loss = jnp.mean((decoded - x) ** 2)
+    loss = chamfer_distance(decoded, x)
+    #loss = jnp.mean((decoded - x) ** 2)
 
     print(f"Reconstruction Loss: {loss.item():.6f}")
     # %%
