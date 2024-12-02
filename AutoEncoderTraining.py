@@ -18,14 +18,14 @@ from preprocessing import load_processed_data, process_folder
 
 from Settings import Settings
 
-BATCH_SIZE = 64
+BATCH_SIZE = 32
 FEATURES = 9
 NUMBER_BINS = 256
 GROUPS = Settings.TRIANGLE_TARGET_COUNT
 
 # %% Loss function
 def mse_loss(logits, labels):
-    labels = (labels - NUMBER_BINS / 2) / (NUMBER_BINS / 2)
+    
     # custom error that regulates distance within triangles
     return jnp.mean((labels - logits) ** 2)
 
@@ -55,7 +55,6 @@ def vae_loss_fn(model, x, labels, key):
 
 def train_step(model, x, labels, optimizer, opt_state, key=None, VAE=False):
     """Perform a single training step."""
-
     if VAE:
         loss, grads = eqx.filter_value_and_grad(vae_loss_fn)(model, x, labels, key=key)
     else:
@@ -75,11 +74,9 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
 
     # todo move this cast to load_processed_data
     train_data = jnp.array(train_data)
-    
     # turn label list into one hots
     train_label_data = jnp.array(train_labels)
     train_label_1h = jax.nn.one_hot(train_label_data, Settings.LABEL_DIM)
-
     if validation_set is not None:
         validation_data, validation_labels = validation_set
         validation_data = jnp.array(validation_data)
@@ -99,14 +96,14 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
         epoch_loss = 0
         for i in range(0, len(train_data), BATCH_SIZE):
             batch = train_data[i : i + BATCH_SIZE]
-            labels = train_labels[i : i + BATCH_SIZE]
+            labels = train_label_1h[i : i + BATCH_SIZE]
             
             # Perform a single training step
             if VAE:
                 key, subkey = random.split(key)
-                batch_loss, model, opt_state = train_step(model, batch, train_label_1h, optimizer, opt_state, key=key, VAE=VAE)
+                batch_loss, model, opt_state = train_step(model, batch, labels, optimizer, opt_state, key=key, VAE=VAE)
             else:
-                batch_loss, model, opt_state = train_step(model, batch, train_label_1h, optimizer, opt_state)
+                batch_loss, model, opt_state = train_step(model, batch, labels, optimizer, opt_state)
 
             epoch_loss += batch_loss
 

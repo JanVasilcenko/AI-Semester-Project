@@ -47,20 +47,7 @@ def load_processed_data(output_folder="Models\Data", target_triangles=128, input
     print(f"Combined data shape: {combined_data.shape}")
     return combined_data, labels
 
-def subdivide_triangle(triangle):
-    midpoints = [
-        (triangle[0] + triangle[1]) / 2,
-        (triangle[1] + triangle[2]) / 2,
-        (triangle[2] + triangle[0]) / 2
-    ]
-    return [
-        [triangle[0], midpoints[0], midpoints[2]],
-        [midpoints[0], triangle[1], midpoints[1]],
-        [midpoints[2], midpoints[1], triangle[2]],
-        [midpoints[0], midpoints[1], midpoints[2]]
-    ]
-
-def load_and_process_fbx(file_path, target_triangles=100, num_bins=256, show_details=False):
+def load_and_process_fbx(file_path, target_triangles=128, show_details=False):
     """Load a model, adjust triangle count, normalize vertices, discretize coordinates, and save as triangle soup."""
     with pyassimp.load(file_path) as scene:
         # Extract vertices and faces
@@ -71,21 +58,6 @@ def load_and_process_fbx(file_path, target_triangles=100, num_bins=256, show_det
                     triangle = [mesh.vertices[face[0]], mesh.vertices[face[1]], mesh.vertices[face[2]]]
                     triangle_soup.append(triangle)
 
-        if show_details:
-            print(f"Initial number of triangles: {len(triangle_soup)}")
-
-        # Subdivide if there are fewer triangles than the target initially
-        while len(triangle_soup) < target_triangles:
-            triangle_soup = [sub_tri for triangle in triangle_soup for sub_tri in subdivide_triangle(triangle)]
-            if len(triangle_soup) >= target_triangles:
-                if len(triangle_soup) > target_triangles:
-                    
-                    if show_details:
-                        print(f"Cannot process {file_path}: requires trimming to reach target triangles.")
-                    
-                    return None
-                break
-
         # Convert triangle soup to vertices and faces for trimesh processing
         vertices = [vertex for triangle in triangle_soup for vertex in triangle]
         vertices = np.array(vertices)
@@ -93,36 +65,8 @@ def load_and_process_fbx(file_path, target_triangles=100, num_bins=256, show_det
 
         mesh = trimesh.Trimesh(vertices=vertices, faces=faces)
 
-        # Decimate if we have more than the target triangles
-        if len(mesh.faces) > target_triangles:
-            target_reduction = 1 - (target_triangles / len(mesh.faces))
-            mesh = mesh.simplify_quadric_decimation(target_reduction)
-            
-            if show_details:
-                print(f"Decimated to {len(mesh.faces)} triangles.")
-            
-            if len(mesh.faces) > target_triangles:
-            
-                if show_details:
-                    print(f"Cannot process {file_path}: simplification did not work.")
-                
-                return None
-
-
-        # If decimation results in fewer triangles than target, add subdivisions
-        while len(mesh.faces) < target_triangles:
-            new_faces = []
-            for face in mesh.faces:
-                triangle = [mesh.vertices[face[0]], mesh.vertices[face[1]], mesh.vertices[face[2]]]
-                new_faces.extend(subdivide_triangle(triangle))
-                if len(new_faces) >= target_triangles:
-                    new_faces = new_faces[:target_triangles]  # Trim excess
-                    break
-
-            # Update vertices and faces after subdivision
-            vertices = np.array([vertex for triangle in new_faces for vertex in triangle])
-            faces = np.arange(len(vertices)).reshape(-1, 3)
-            mesh = trimesh.Trimesh(vertices=vertices, faces=faces)
+        print(f"Initial number of triangles: {len(triangle_soup)}")
+        print(f"Initial number of faces: {len(mesh.faces)}")
 
         # Convert triangle soup to shape (100, 9)
         triangle_data = [mesh.vertices[face[i]] for face in mesh.faces for i in range(3)]
@@ -132,14 +76,9 @@ def load_and_process_fbx(file_path, target_triangles=100, num_bins=256, show_det
         min_val, max_val = triangle_soup_array.min(), triangle_soup_array.max()
         normalized_triangles = 2 * (triangle_soup_array - min_val) / (max_val - min_val) - 1
 
-        # Define bins and bin centers
-        bins = jnp.linspace(-1.0, 1.0, num_bins)
-        
-        discrete_triangles = jnp.digitize(normalized_triangles, bins) - 1
+    return np.array(normalized_triangles)
 
-    return np.array(discrete_triangles)
-
-def process_folder(input_folder, output_folder, label : int, target_triangles=100, num_bins=256, show_details=False):
+def process_folder(input_folder, output_folder, label : int, target_triangles=128, show_details=False):
     print("Preprocessing models:", input_folder)
     for filename in tqdm(os.listdir(input_folder)):
         if filename.lower().endswith('.fbx'):
@@ -149,7 +88,7 @@ def process_folder(input_folder, output_folder, label : int, target_triangles=10
                 print(f"\nProcessing {filename}...")
             
             # Process the FBX file
-            binned_soup = load_and_process_fbx(file_path, target_triangles, num_bins, show_details=show_details)
+            binned_soup = load_and_process_fbx(file_path, target_triangles, show_details=show_details)
             if binned_soup is None:
                 continue  # Skip saving if the model couldn't be processed
             
