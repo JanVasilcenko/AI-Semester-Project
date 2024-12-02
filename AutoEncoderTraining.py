@@ -23,7 +23,7 @@ BATCH_SIZE = 100
 FEATURES = 9
 GROUPS = Settings.TRIANGLE_TARGET_COUNT
 CYCLE_LENGTH = 50  # Number of epochs per cycle
-MAX_BETA = 1.5  # Maximum KL weight
+MAX_BETA = 2.0  # Maximum KL weight
 
 
 def mse_loss(x, x_reconstructed):
@@ -114,7 +114,7 @@ def cyclical_annealing(epoch):
     """
 
     # block kl completely for the first X
-    blocking_epochs = 250
+    blocking_epochs = 1500
     if epoch < blocking_epochs:
         return 0
 
@@ -214,7 +214,7 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
         validation_label_1h = jax.nn.one_hot(validation_label_data, Settings.LABEL_DIM)
 
     # Initialize optimizer
-    lr_schedule = cosine_decay_schedule(init_value=1e-4, decay_steps=500, alpha=0.01)
+    lr_schedule = cosine_decay_schedule(init_value=1e-4, decay_steps=3000, alpha=0.01)
     optimizer = optax.chain(
         optax.clip_by_global_norm(1.0),  # Clip gradients above a certain norm
         optax.adam(lr_schedule)
