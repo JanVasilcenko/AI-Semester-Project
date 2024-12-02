@@ -2,11 +2,13 @@
 import numpy as np
 
 def split_data(data, labels, train_ratio=0.8, val_ratio=0.0, test_ratio=0.2):
+    
     assert (train_ratio + test_ratio + val_ratio) == 1.0
     
-    # Only allows for equal validation and test splits
-    if(val_ratio > 0): assert val_ratio == test_ratio
+    # Potentially wanted functionality
+    # if(val_ratio > 0): assert val_ratio == test_ratio
 
+    
     # Initialize lists for splits
     train_data, test_data, val_data = [], [], []
     train_labels, test_labels, val_labels = [], [], []
