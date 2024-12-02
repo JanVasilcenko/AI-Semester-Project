@@ -23,7 +23,7 @@ BATCH_SIZE = 100
 FEATURES = 9
 GROUPS = Settings.TRIANGLE_TARGET_COUNT
 CYCLE_LENGTH = 50  # Number of epochs per cycle
-MAX_BETA = 2.0  # Maximum KL weight
+MAX_BETA = Settings.MAX_BETA  # Maximum KL weight
 
 
 def mse_loss(x, x_reconstructed):
@@ -114,7 +114,7 @@ def cyclical_annealing(epoch):
     """
 
     # block kl completely for the first X
-    blocking_epochs = 1500
+    blocking_epochs = Settings.EPOCH_NUMBER/2
     if epoch < blocking_epochs:
         return 0
 
@@ -146,9 +146,8 @@ def vae_loss_fn(model, x, labels, key, kl_weight=1.0, lambda_reg=10.0, sigma=1.0
     prior_samples = random.normal(key, z.shape)  # Prior samples (e.g., Gaussian)
     wasserstein_reg = mmd_loss(z, prior_samples, sigma=sigma)  # Compute MMD regularization
     l2_penalty = latent_l2_penalty(z)
-    # Total loss
-    lambda_reg = 0.025
-    total_loss = recon_loss + lambda_reg * wasserstein_reg + 0.01 * l2_penalty
+    
+    total_loss = recon_loss + Settings.LAMBDA_REG * wasserstein_reg + Settings.L2_PENALTY_WEIGHT * l2_penalty
 
     # Optional debug prints
     jax.debug.print("Recon Loss: {0} - Wasserstein Reg: {1} - Total Loss: {2}", 
@@ -214,7 +213,7 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
         validation_label_1h = jax.nn.one_hot(validation_label_data, Settings.LABEL_DIM)
 
     # Initialize optimizer
-    lr_schedule = cosine_decay_schedule(init_value=1e-4, decay_steps=3000, alpha=0.01)
+    lr_schedule = cosine_decay_schedule(init_value=Settings.END_LEARNING_RATE, decay_steps=Settings.EPOCH_NUMBER, alpha=Settings.START_LEARNING_RATE)
     optimizer = optax.chain(
         optax.clip_by_global_norm(1.0),  # Clip gradients above a certain norm
         optax.adam(lr_schedule)

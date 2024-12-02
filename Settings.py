@@ -7,12 +7,18 @@ def debug(message):
         print(message)
 
 class Settings:
-    LEARNING_RATE = 0.00001
     TRIANGLE_TARGET_COUNT = 64*2
     LABEL_DICT = {}
     LABEL_DIM = -1
 
     DEBUG = True
+
+    START_LEARNING_RATE = 0.01
+    END_LEARNING_RATE = 0.0001
+    MAX_BETA = 2.0
+    L2_PENALTY_WEIGHT = 0.01
+    LAMBDA_REG = 0.025
+    EPOCH_NUMBER = 50
 
     hidden_size_1 = 128
     hidden_size_2 = 256

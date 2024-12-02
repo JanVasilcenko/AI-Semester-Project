@@ -73,13 +73,13 @@ class VAEDecoder(eqx.Module):
         self.label_dim = label_dim  # Store label_dim for use in __call__
 
         # Adjust the input dimension of the first MLP to include label_dim
-        mlp_first = MLP([input_dims[0] + label_dim, output_dims[0]], key=keys[0])
+        mlp_first = MLP([input_dims[0] + label_dim, output_dims[0]], key=keys[0], dropout=0.0)
         layer_first = DecoderLayer(func=split_and_reshape, mlp=mlp_first)
         self.layers.append(layer_first)
 
         # Subsequent layers do not include label_dim
         for in_dim, out_dim, k in zip(input_dims[1:], output_dims[1:], keys[1:]):
-            mlp = MLP([in_dim, out_dim], key=k)
+            mlp = MLP([in_dim, out_dim], key=k, dropout=0.0)
             layer = DecoderLayer(func=split_and_reshape, mlp=mlp)
             self.layers.append(layer)
 

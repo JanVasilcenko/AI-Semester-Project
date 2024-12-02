@@ -23,7 +23,7 @@ train, validation, test = split_data(labels=labels, train_ratio=0.6, val_ratio=0
 
 print(len(train[0]))
 
-model = train_auto_encoder(num_epochs=3000,
+model = train_auto_encoder(num_epochs=Settings.EPOCH_NUMBER,
                             train_set=train, 
                             validation_set=validation, 
                             VAE=True)
@@ -42,7 +42,7 @@ import jax.numpy as jnp
 #loaded_model = load_model("trained-models/VAE_21_11")
 #visualize_reconstructions(loaded_model, train)
 
-indices = [15, 14]
+indices = [1, 5]
 
 steps = 5
 for i in range(steps+1):
@@ -67,4 +67,6 @@ for i in range(steps+1):
     visualize_triangle_soup(np.array(logits), "reconstructed interpolation" , multiple_angles=True)
 
 done()
+# %%
+save_model(model, "trained-models/VAE_02_12_3000_iterations")
 # %%
