@@ -18,10 +18,11 @@ from preprocessing import load_processed_data, process_folder
 
 from Settings import Settings
 
-BATCH_SIZE = 64
+BATCH_SIZE = 32
 FEATURES = 9
 NUMBER_BINS = 256
-alpha = 0.2
+alpha = 0.3
+beta = 0.3
 GROUPS = Settings.TRIANGLE_TARGET_COUNT
 
 # %% Loss function
@@ -49,7 +50,32 @@ def edge_distance_loss(original, reconstructed):
     # Sum squared differences of edge lengths
     edge_loss = sum(jnp.mean((o - r) ** 2) for o, r in zip(orig_edges, recon_edges))
     return edge_loss
-                    
+
+def smoothness_loss(original, reconstructed):
+
+    def compute_normals(triangles):
+        v1 = triangles[:, :, :3]  # Vertex 1
+        v2 = triangles[:, :, 3:6]  # Vertex 2
+        v3 = triangles[:, :, 6:]  # Vertex 3
+
+        # Edge vectors
+        edge1 = v2 - v1
+        edge2 = v3 - v1
+
+        # Compute normals
+        normals = jnp.cross(edge1, edge2)
+        return jnp.linalg.norm(normals, axis=-1)
+
+    orig_normals = compute_normals(original.reshape(original.shape[0], original.shape[1], 9))
+    recon_normals = compute_normals(reconstructed.reshape(reconstructed.shape[0], reconstructed.shape[1], 9))
+
+    # Cosine similarity between normals
+    cos_similarity = jnp.sum(orig_normals * recon_normals, axis=-1) / (
+        jnp.linalg.norm(orig_normals, axis=-1) * jnp.linalg.norm(recon_normals, axis=-1)
+    )
+    angular_diff = 1 - cos_similarity  # 1 - cosine similarity gives the difference
+    return jnp.mean(angular_diff)
+
 def kl_divergence(mu, log_var):
     # KL divergence between N(mu, sigma^2) and N(0, 1)
     return -0.5 * jnp.sum(1 + log_var - jnp.square(mu) - jnp.exp(log_var), axis=-1)
@@ -63,7 +89,7 @@ def reparameterize(mu, log_var, key):
 def loss_fn(model, x, labels):
     """Compute the forward pass and loss."""
     logits = model(x, labels)
-    return mse_loss(logits, x) + alpha * edge_distance_loss(x, logits)
+    return mse_loss(logits, x)# + alpha * edge_distance_loss(x, logits) + beta * smoothness_loss(x, logits)
 
 def vae_loss_fn(model, x, labels, key):
     """Compute the forward pass and loss."""
@@ -96,8 +122,11 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
     # todo move this cast to load_processed_data
     train_data = jnp.array(train_data)
     # turn label list into one hots
+      
     train_label_data = jnp.array(train_labels)
     train_label_1h = jax.nn.one_hot(train_label_data, Settings.LABEL_DIM)
+
+
     if validation_set is not None:
         validation_data, validation_labels = validation_set
         validation_data = jnp.array(validation_data)
@@ -115,6 +144,11 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
     # Training loop
     for epoch in range(num_epochs):
         epoch_loss = 0
+        # Shuffle order of data
+        key, subkey = random.split(key)
+        perm = jax.random.permutation(subkey, len(train_data))
+        train_data = train_data[perm]
+        train_label_1h = train_label_1h[perm]
         for i in range(0, len(train_data), BATCH_SIZE):
             batch = train_data[i : i + BATCH_SIZE]
             labels = train_label_1h[i : i + BATCH_SIZE]
