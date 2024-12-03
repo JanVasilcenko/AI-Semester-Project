@@ -108,7 +108,7 @@ augmented, aug_labels = augment_and_create_labels(data, labels, key)
 combined = jnp.append(data, augmented, axis=0)
 combined_labels = jnp.append(jnp.array(labels), aug_labels)
 
-for i in range(1):
+for i in range(2):
     visualize_triangle_soup(np.array(data[i]), "orignal", multiple_angles=True)
     visualize_triangle_soup(np.array(augmented[i]), "augmented", multiple_angles=True)
 
@@ -117,7 +117,7 @@ print(combined.shape)
 train, val, test = split_data(labels=combined_labels, train_ratio=0.6, val_ratio=0.2, test_ratio=0.2, data=combined)
 
 # %% 
-model = train_auto_encoder(num_epochs=1000, train_set=train, validation_set=val, VAE=False)
+model = train_auto_encoder(num_epochs=500, train_set=train, validation_set=val, VAE=False)
 
 #%% 
 visualize_reconstructions(model,test)

@@ -18,9 +18,10 @@ from preprocessing import load_processed_data, process_folder
 
 from Settings import Settings
 
-BATCH_SIZE = 32
+BATCH_SIZE = 64
 FEATURES = 9
 NUMBER_BINS = 256
+alpha = 0.2
 GROUPS = Settings.TRIANGLE_TARGET_COUNT
 
 # %% Loss function
@@ -29,6 +30,26 @@ def mse_loss(logits, labels):
     # custom error that regulates distance within triangles
     return jnp.mean((labels - logits) ** 2)
 
+def edge_distance_loss(original, reconstructed):
+    # Reshape to (batch_size, triangle_count, 3, 3): each triangle has 3 vertices (x, y, z)
+    original = original.reshape(original.shape[0], original.shape[1], 3, 3)
+    reconstructed = reconstructed.reshape(reconstructed.shape[0], reconstructed.shape[1], 3, 3)
+
+    # Compute edge lengths for each triangle
+    def triangle_edges(vertices):
+        v1, v2, v3 = vertices[:, :, 0], vertices[:, :, 1], vertices[:, :, 2]
+        edge1 = jnp.linalg.norm(v1 - v2, axis=-1)
+        edge2 = jnp.linalg.norm(v2 - v3, axis=-1)
+        edge3 = jnp.linalg.norm(v3 - v1, axis=-1)
+        return edge1, edge2, edge3
+
+    orig_edges = triangle_edges(original)
+    recon_edges = triangle_edges(reconstructed)
+
+    # Sum squared differences of edge lengths
+    edge_loss = sum(jnp.mean((o - r) ** 2) for o, r in zip(orig_edges, recon_edges))
+    return edge_loss
+                    
 def kl_divergence(mu, log_var):
     # KL divergence between N(mu, sigma^2) and N(0, 1)
     return -0.5 * jnp.sum(1 + log_var - jnp.square(mu) - jnp.exp(log_var), axis=-1)
@@ -42,7 +63,7 @@ def reparameterize(mu, log_var, key):
 def loss_fn(model, x, labels):
     """Compute the forward pass and loss."""
     logits = model(x, labels)
-    return mse_loss(logits, x)
+    return mse_loss(logits, x) + alpha * edge_distance_loss(x, logits)
 
 def vae_loss_fn(model, x, labels, key):
     """Compute the forward pass and loss."""
