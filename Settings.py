@@ -19,7 +19,7 @@ class Settings:
     MAX_BETA = 2.0
     L2_PENALTY_WEIGHT = 0.01
     LAMBDA_REG = 0.025
-    EPOCH_NUMBER = 50
+    EPOCH_NUMBER = 5
 
     hidden_size_1 = 128
     hidden_size_2 = 256

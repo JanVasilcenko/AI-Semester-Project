@@ -24,7 +24,6 @@ import numpy as np
 
 """
 label_dict = Settings.LABEL_DICT
-print(label_dict)
 # %%
 
 
@@ -112,7 +111,6 @@ for i in range(2):
     visualize_triangle_soup(np.array(data[i]), "orignal", multiple_angles=True)
     visualize_triangle_soup(np.array(augmented[i]), "augmented", multiple_angles=True)
 
-print(combined.shape)
 # %%
 train, val, test = split_data(labels=combined_labels, train_ratio=0.6, val_ratio=0.2, test_ratio=0.2, data=combined)
 

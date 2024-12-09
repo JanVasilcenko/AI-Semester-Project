@@ -85,7 +85,7 @@ def train_GAN(train_set, validation_set, filename):
     decoded_output = autoencoder.decoder(generated_latent_space)
 
     # Evaluate the results (e.g., by checking shapes or displaying some information)
-    print("Generated decoded output shape:", decoded_output.shape)
+    # print("Generated decoded output shape:", decoded_output.shape)
     # print("Sample output (first item):", decoded_output[0])
 
     # visualize
@@ -94,7 +94,6 @@ def train_GAN(train_set, validation_set, filename):
 # %%
 label_dict = Settings.LABEL_DICT
 label = "Tree"
-print(label_dict)
 data, labels = load_processed_data(input_filter=[label_dict[label]])
 
 train, validation, test = split_data(labels=labels, train_ratio=0.6, val_ratio=0.2, test_ratio=0.2, data=data)
