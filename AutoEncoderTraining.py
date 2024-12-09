@@ -21,6 +21,9 @@ from optax import cosine_decay_schedule
 
 BATCH_SIZE = 100
 FEATURES = 9
+NUMBER_BINS = 256
+alpha = 0.3
+beta = 0.3
 GROUPS = Settings.TRIANGLE_TARGET_COUNT
 CYCLE_LENGTH = 50  # Number of epochs per cycle
 MAX_BETA = Settings.MAX_BETA  # Maximum KL weight
@@ -95,6 +98,51 @@ def mse_loss(logits, labels):
     # custom error that regulates distance within triangles
     return jnp.mean((labels - logits) ** 2)
 
+def edge_distance_loss(original, reconstructed):
+    # Reshape to (batch_size, triangle_count, 3, 3): each triangle has 3 vertices (x, y, z)
+    original = original.reshape(original.shape[0], original.shape[1], 3, 3)
+    reconstructed = reconstructed.reshape(reconstructed.shape[0], reconstructed.shape[1], 3, 3)
+
+    # Compute edge lengths for each triangle
+    def triangle_edges(vertices):
+        v1, v2, v3 = vertices[:, :, 0], vertices[:, :, 1], vertices[:, :, 2]
+        edge1 = jnp.linalg.norm(v1 - v2, axis=-1)
+        edge2 = jnp.linalg.norm(v2 - v3, axis=-1)
+        edge3 = jnp.linalg.norm(v3 - v1, axis=-1)
+        return edge1, edge2, edge3
+
+    orig_edges = triangle_edges(original)
+    recon_edges = triangle_edges(reconstructed)
+
+    # Sum squared differences of edge lengths
+    edge_loss = sum(jnp.mean((o - r) ** 2) for o, r in zip(orig_edges, recon_edges))
+    return edge_loss
+
+def smoothness_loss(original, reconstructed):
+
+    def compute_normals(triangles):
+        v1 = triangles[:, :, :3]  # Vertex 1
+        v2 = triangles[:, :, 3:6]  # Vertex 2
+        v3 = triangles[:, :, 6:]  # Vertex 3
+
+        # Edge vectors
+        edge1 = v2 - v1
+        edge2 = v3 - v1
+
+        # Compute normals
+        normals = jnp.cross(edge1, edge2)
+        return jnp.linalg.norm(normals, axis=-1)
+
+    orig_normals = compute_normals(original.reshape(original.shape[0], original.shape[1], 9))
+    recon_normals = compute_normals(reconstructed.reshape(reconstructed.shape[0], reconstructed.shape[1], 9))
+
+    # Cosine similarity between normals
+    cos_similarity = jnp.sum(orig_normals * recon_normals, axis=-1) / (
+        jnp.linalg.norm(orig_normals, axis=-1) * jnp.linalg.norm(recon_normals, axis=-1)
+    )
+    angular_diff = 1 - cos_similarity  # 1 - cosine similarity gives the difference
+    return jnp.mean(angular_diff)
+
 def kl_divergence(mu, log_var):
     # KL divergence between N(mu, sigma^2) and N(0, 1)
     return -0.5 * jnp.sum(1 + log_var - jnp.square(mu) - jnp.exp(jnp.clip(log_var, -10, 10)), axis=-1)
@@ -125,7 +173,7 @@ def cyclical_annealing(epoch):
 def loss_fn(model, x, labels):
     """Compute the forward pass and loss."""
     logits = model(x, labels)
-    return mse_loss(logits, x)
+    return mse_loss(logits, x)# + alpha * edge_distance_loss(x, logits) + beta * smoothness_loss(x, logits)
 
 def latent_l2_penalty(z):
     """Encourages latent variables to stay close to zero."""
@@ -157,7 +205,6 @@ def vae_loss_fn(model, x, labels, key, kl_weight=1.0, lambda_reg=10.0, sigma=1.0
 
 def train_step(model, x, labels, optimizer, opt_state, key=None, VAE=False, kl_weight=None):
     """Perform a single training step."""
-
     if VAE:
         loss, grads = eqx.filter_value_and_grad(vae_loss_fn)(model, x, labels, kl_weight=kl_weight, key=key)
     else:
@@ -201,10 +248,11 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
 
     # todo move this cast to load_processed_data
     train_data = jnp.array(train_data)
-    
     # turn label list into one hots
+      
     train_label_data = jnp.array(train_labels)
     train_label_1h = jax.nn.one_hot(train_label_data, Settings.LABEL_DIM)
+
 
     if validation_set is not None:
         validation_data, validation_labels = validation_set
@@ -227,6 +275,7 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
     # Training loop
     for epoch in range(num_epochs):
         epoch_loss = 0
+
         kl_weight = cyclical_annealing(epoch)
 
         perm = jax.random.permutation(key, len(train_data))
@@ -234,6 +283,12 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
         train_label_1h = train_label_1h[perm]
 
         epoch_counter = 0
+
+        # Shuffle order of data
+        key, subkey = random.split(key)
+        perm = jax.random.permutation(subkey, len(train_data))
+        train_data = train_data[perm]
+        train_label_1h = train_label_1h[perm]
 
         for i in range(0, len(train_data), BATCH_SIZE):
             epoch_counter += 1
@@ -244,12 +299,14 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
             subkeys = random.split(subkey, batch.shape[0])  # One subkey for each point
             batch = jax.vmap(augment_data)(batch, subkeys)
 
+            labels = train_label_1h[i : i + BATCH_SIZE]
+            
             # Perform a single training step
             if VAE:
                 key, subkey = random.split(key)
-                batch_loss, model, opt_state = train_step(model, batch, batched_labels, optimizer, opt_state, key=key, VAE=VAE, kl_weight=kl_weight)
+                batch_loss, model, opt_state = train_step(model, batch, labels, optimizer, opt_state, key=key, VAE=VAE)
             else:
-                batch_loss, model, opt_state = train_step(model, batch, batched_labels, optimizer, opt_state)
+                batch_loss, model, opt_state = train_step(model, batch, labels, optimizer, opt_state)
 
             epoch_loss += batch_loss
 

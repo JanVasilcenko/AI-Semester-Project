@@ -88,7 +88,7 @@ def process_folder(input_folder, output_folder, label : int, target_triangles=10
                 print(f"\nProcessing {filename}...")
             
             # Process the FBX file
-            binned_soup = load_and_process_fbx(file_path, target_triangles, num_bins, show_details=show_details)
+            binned_soup = load_and_process_fbx(file_path, target_triangles, show_details=show_details)
             if binned_soup is None:
                 continue  # Skip saving if the model couldn't be processed
             

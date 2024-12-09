@@ -7,6 +7,7 @@ def debug(message):
         print(message)
 
 class Settings:
+    LEARNING_RATE = 0.0005
     TRIANGLE_TARGET_COUNT = 64*2
     LABEL_DICT = {}
     LABEL_DIM = -1
@@ -27,6 +28,7 @@ class Settings:
     hidden_size_5 = 512*10
     hidden_size_6 = 512*2
     hidden_size_7 = 4096
+
     LATENT_DIM = hidden_size_7
 
     DIMENSIONS = {
