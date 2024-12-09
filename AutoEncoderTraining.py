@@ -17,17 +17,33 @@ from VisualizeOBJ import visualize_triangle_soup
 from preprocessing import load_processed_data, process_folder
 
 from Settings import Settings
+from optax import cosine_decay_schedule
 
 BATCH_SIZE = 100
 FEATURES = 9
 GROUPS = Settings.TRIANGLE_TARGET_COUNT
-CYCLE_LENGTH = 100  # Number of epochs per cycle
-MAX_BETA = 1.0  # Maximum KL weight
+CYCLE_LENGTH = 50  # Number of epochs per cycle
+MAX_BETA = Settings.MAX_BETA  # Maximum KL weight
 
 
 def mse_loss(x, x_reconstructed):
     """Reconstruction loss: Mean Squared Error."""
     return jnp.mean((x - x_reconstructed) ** 2)
+
+def chamfer_distance(points1, points2):
+        # Compute pairwise distances
+        diff = jnp.expand_dims(points1, axis=2) - jnp.expand_dims(points2, axis=1)  # Shape: (batch_size, num_points, num_points, dim)
+        distances = jnp.sum(diff**2, axis=-1)  # Shape: (batch_size, num_points, num_points)
+
+        # For each point in points1, find the nearest neighbor in points2
+        min_distances1 = jnp.min(distances, axis=-1)  # Shape: (batch_size, num_points)
+
+        # For each point in points2, find the nearest neighbor in points1
+        min_distances2 = jnp.min(distances, axis=-2)  # Shape: (batch_size, num_points)
+
+        # Sum both directions and average over the batch
+        chamfer_dist = jnp.mean(min_distances1) + jnp.mean(min_distances2)
+        return chamfer_dist
 
 def gaussian_kernel(x, y, sigma):
     """
@@ -98,7 +114,7 @@ def cyclical_annealing(epoch):
     """
 
     # block kl completely for the first X
-    blocking_epochs = 0
+    blocking_epochs = Settings.EPOCH_NUMBER/2
     if epoch < blocking_epochs:
         return 0
 
@@ -123,14 +139,15 @@ def vae_loss_fn(model, x, labels, key, kl_weight=1.0, lambda_reg=10.0, sigma=1.0
     decoded = model.decoder(z, labels)
     
     # Reconstruction loss
-    recon_loss = mse_loss(decoded, x)  
+    #recon_loss = mse_loss(decoded, x)
+    recon_loss = chamfer_distance(decoded, x)  
     
     # Wasserstein loss via MMD
     prior_samples = random.normal(key, z.shape)  # Prior samples (e.g., Gaussian)
     wasserstein_reg = mmd_loss(z, prior_samples, sigma=sigma)  # Compute MMD regularization
-
-    # Total loss
-    total_loss = recon_loss + lambda_reg * wasserstein_reg
+    l2_penalty = latent_l2_penalty(z)
+    
+    total_loss = recon_loss + Settings.LAMBDA_REG * wasserstein_reg + Settings.L2_PENALTY_WEIGHT * l2_penalty
 
     # Optional debug prints
     jax.debug.print("Recon Loss: {0} - Wasserstein Reg: {1} - Total Loss: {2}", 
@@ -150,6 +167,30 @@ def train_step(model, x, labels, optimizer, opt_state, key=None, VAE=False, kl_w
     model = eqx.apply_updates(model, updates)
 
     return loss, model, opt_state
+
+def random_scale(points, scale_range=(0.7, 1.3), key=None):
+    scale = random.uniform(key, shape=(), minval=scale_range[0], maxval=scale_range[1])
+    return points * scale
+
+def random_noise(points, stddev=0.01, key=None):
+    noise = random.normal(key, shape=points.shape) * stddev
+    return points + noise
+
+def random_translate(points, translate_range=(-0.1, 0.1), key=None):
+    # Generate translation vector for x, y, z
+    translation = random.uniform(key, shape=(3,), minval=translate_range[0], maxval=translate_range[1])
+    # Apply translation to each point in the triangle
+    translated_points = points.reshape(-1, 3) + translation  # Reshape to (N*3, 3), apply translation
+    return translated_points.reshape(-1, 9)
+
+def augment_data(points, key):
+    key, subkey = random.split(key)
+    points = random_scale(points, key=subkey)  # Random Scaling
+    key, subkey = random.split(key)
+    points = random_noise(points, key=subkey)  # Random Noise
+    key, subkey = random.split(key)
+    points = random_translate(points, key=subkey)  # Random Translation
+    return points
 
 # %% Main Training Loop
 
@@ -172,9 +213,10 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
         validation_label_1h = jax.nn.one_hot(validation_label_data, Settings.LABEL_DIM)
 
     # Initialize optimizer
+    lr_schedule = cosine_decay_schedule(init_value=Settings.END_LEARNING_RATE, decay_steps=Settings.EPOCH_NUMBER, alpha=Settings.START_LEARNING_RATE)
     optimizer = optax.chain(
         optax.clip_by_global_norm(1.0),  # Clip gradients above a certain norm
-        optax.adam(1e-4)
+        optax.adam(lr_schedule)
     )
     opt_state = optimizer.init(eqx.filter(model, eqx.is_inexact_array))
 
@@ -197,6 +239,11 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
             epoch_counter += 1
             batch = train_data[i : i + BATCH_SIZE]
             batched_labels = train_label_1h[i : i + BATCH_SIZE]
+
+            key, subkey = random.split(key)
+            subkeys = random.split(subkey, batch.shape[0])  # One subkey for each point
+            batch = jax.vmap(augment_data)(batch, subkeys)
+
             # Perform a single training step
             if VAE:
                 key, subkey = random.split(key)

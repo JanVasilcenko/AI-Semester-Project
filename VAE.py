@@ -1,4 +1,5 @@
-import jax
+# %%
+# import jax
 import jax.numpy as jnp
 from jax import random, vmap
 import equinox as eqx
@@ -72,21 +73,22 @@ class VAEDecoder(eqx.Module):
         self.label_dim = label_dim  # Store label_dim for use in __call__
 
         # Adjust the input dimension of the first MLP to include label_dim
-        mlp_first = MLP([input_dims[0] + label_dim, output_dims[0]], key=keys[0])
+        mlp_first = MLP([input_dims[0] + label_dim, output_dims[0]], key=keys[0], dropout=0.0)
         layer_first = DecoderLayer(func=split_and_reshape, mlp=mlp_first)
         self.layers.append(layer_first)
 
         # Subsequent layers do not include label_dim
         for in_dim, out_dim, k in zip(input_dims[1:], output_dims[1:], keys[1:]):
-            mlp = MLP([in_dim, out_dim], key=k)
+            mlp = MLP([in_dim, out_dim], key=k, dropout=0.0)
             layer = DecoderLayer(func=split_and_reshape, mlp=mlp)
             self.layers.append(layer)
 
-    def __call__(self, z, labels):
-        def apply_layers(z_sample, label_sample):
+    def __call__(self, z, labels=None):
+        def apply_layers(z_sample, label_sample=None):
             # Concatenate labels to latent vector
-            label_repeated = jnp.repeat(label_sample[None, :], z_sample.shape[0], axis=0)
-            z_sample = jnp.concatenate([z_sample, label_repeated], axis=-1)
+            if label_sample is not None:
+                label_repeated = jnp.repeat(label_sample[None, :], z_sample.shape[0], axis=0)
+                z_sample = jnp.concatenate([z_sample, label_repeated], axis=-1)
             
             # Process through layers
             for i,layer in enumerate(self.layers):
@@ -151,3 +153,4 @@ class VariationalAutoencoder(eqx.Module):
         # Decode from latent space
         decoded = self.decoder(z, labels)
         return decoded, mean, logvar
+# %%
