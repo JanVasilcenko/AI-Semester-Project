@@ -5,9 +5,10 @@ import os
 import numpy as np
 from postprocessing import triangle_soup_to_obj_trimesh
 
+
 # %%
-def visualize_triangle_soup(triangle_soup, filename, multiple_angles=False):
-    print("Showing: ", filename)
+def visualize_triangle_soup(triangle_soup, filename, multiple_angles=False, save=False):
+    # print("Showing: ", filename)
     triangles_flat = np.array(triangle_soup)
     triangles = triangles_flat.reshape(-1, 3, 3)
     triangle_soup_to_obj_trimesh(triangles, filename + '.obj')
@@ -16,6 +17,9 @@ def visualize_triangle_soup(triangle_soup, filename, multiple_angles=False):
         plot_with_preset_views("Models/TempModels/" + filename + ".obj")
     else:
         plot_obj_default("Models/TempModels/" + filename + ".obj")
+
+    if save:
+        save_or_plot([(pv.read("Models/TempModels/" + filename + ".obj"), "GIF/" + filename + "_" + ".obj")], show=False, save_directory="Models/TempModels/")
 
 def plot_obj_default(file_path):
     # Load the .obj file
@@ -29,6 +33,8 @@ def plot_obj_default(file_path):
     
     # Show the plot
     plotter.show()
+
+
 
 
 # %%
@@ -80,7 +86,9 @@ def save_or_plot(meshes, show=True, save_directory=None):
                 os.makedirs(save_directory)
             file_path = os.path.join(save_directory, f"{os.path.splitext(name)[0]}.png")
             plotter.screenshot(file_path)
-            print(f"Saved {file_path}")
+            # print(f"Saved {file_path}")
+
+
 # %%
 def plot_obj_default(file_path):
     # Load the .obj file
