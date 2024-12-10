@@ -187,19 +187,19 @@ def vae_loss_fn(model, x, labels, key, kl_weight=1.0, lambda_reg=10.0, sigma=1.0
     decoded = model.decoder(z, labels)
     
     # Reconstruction loss
-    #recon_loss = mse_loss(decoded, x)
-    recon_loss = chamfer_distance(decoded, x)  
+    recon_loss = mse_loss(decoded, x)
+    #recon_loss = chamfer_distance(decoded, x)  
     
     # Wasserstein loss via MMD
     prior_samples = random.normal(key, z.shape)  # Prior samples (e.g., Gaussian)
     wasserstein_reg = mmd_loss(z, prior_samples, sigma=sigma)  # Compute MMD regularization
     l2_penalty = latent_l2_penalty(z)
-    
-    total_loss = recon_loss + Settings.LAMBDA_REG * wasserstein_reg + Settings.L2_PENALTY_WEIGHT * l2_penalty
+
+    total_loss = recon_loss + kl_weight * wasserstein_reg# + Settings.L2_PENALTY_WEIGHT * l2_penalty
 
     # Optional debug prints
-    jax.debug.print("Recon Loss: {0} - Wasserstein Reg: {1} - Total Loss: {2}", 
-                    recon_loss, wasserstein_reg, total_loss)
+    jax.debug.print("Recon Loss: {0} - Wasserstein Reg: {1} - Total Loss: {2} - KL weight: {3}", 
+                    recon_loss, wasserstein_reg, total_loss, kl_weight)
 
     return total_loss
 
@@ -297,14 +297,14 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
 
             key, subkey = random.split(key)
             subkeys = random.split(subkey, batch.shape[0])  # One subkey for each point
-            batch = jax.vmap(augment_data)(batch, subkeys)
+            # batch = jax.vmap(augment_data)(batch, subkeys)
 
             labels = train_label_1h[i : i + BATCH_SIZE]
             
             # Perform a single training step
             if VAE:
                 key, subkey = random.split(key)
-                batch_loss, model, opt_state = train_step(model, batch, labels, optimizer, opt_state, key=key, VAE=VAE)
+                batch_loss, model, opt_state = train_step(model, batch, labels, optimizer, opt_state, key=key, VAE=VAE, kl_weight=kl_weight)
             else:
                 batch_loss, model, opt_state = train_step(model, batch, labels, optimizer, opt_state)
 
@@ -374,7 +374,7 @@ def train_auto_encoder(num_epochs : int, train_set, validation_set, VAE=False):
     return model
 
 # for now label can only be a string, later when we train on all labels, this will be extended to also support lists
-def visualize_reconstructions(model, data, VAE=False):
+def visualize_reconstructions(model, data, VAE=False, EPOCH=0):
 
     v_data, labels = data
     v_data = jnp.array(v_data)
@@ -385,7 +385,7 @@ def visualize_reconstructions(model, data, VAE=False):
         logits = model(v_data, labels)
 
     for i in range(v_data.shape[0]):
-        visualize_triangle_soup(np.array(logits[i]), "reconst-" + str(i), multiple_angles=True)
+        visualize_triangle_soup(np.array(logits[i]), "reconst-" + "_" + str(EPOCH) + "_" + str(i), multiple_angles=False, save=False)
         visualize_triangle_soup(np.array(v_data[i]), "org-"  + str(i), multiple_angles=True)
         time.sleep(0.5)
 

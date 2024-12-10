@@ -25,7 +25,7 @@ class MLP(eqx.Module):
     layers: list
     dropout: float
 
-    def __init__(self, dims, key, dropout = 0.05):
+    def __init__(self, dims, key, dropout = 0.00):
         keys = random.split(key, len(dims) - 1)
         self.layers = [
             eqx.nn.Linear(in_dim, out_dim, key=k)

@@ -16,17 +16,18 @@ class Settings:
 
     START_LEARNING_RATE = 0.01
     END_LEARNING_RATE = 0.0001
-    MAX_BETA = 2.0
-    L2_PENALTY_WEIGHT = 0.01
-    LAMBDA_REG = 0.025
-    EPOCH_NUMBER = 5
+    MAX_BETA = 0.1
+    L2_PENALTY_WEIGHT = 0.0001
+    LAMBDA_REG = 0.00025
+    EPOCH_NUMBER = 500
 
-    hidden_size_1 = 128
-    hidden_size_2 = 256
-    hidden_size_3 = 512
-    hidden_size_4 = 512*2
-    hidden_size_5 = 512*10
-    hidden_size_6 = 512*2
+
+    hidden_size_1 = 256
+    hidden_size_2 = 256*2
+    hidden_size_3 = 512*4
+    hidden_size_4 = 512*4
+    hidden_size_5 = 512*8
+    hidden_size_6 = 512*4
     hidden_size_7 = 4096
 
     LATENT_DIM = hidden_size_7
