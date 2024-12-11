@@ -12,6 +12,7 @@ from jax import jit, random
 from Utils import one_hot
 from EquinoxAE import Autoencoder
 from VAE import VariationalAutoencoder
+from VanillaAE import VanillaAutoencoder
 
 from VisualizeOBJ import visualize_triangle_soup
 from preprocessing import load_processed_data, process_folder
@@ -244,6 +245,11 @@ def augment_data(points, key):
 def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
     """Train the autoencoder model and plot training and test loss."""
 
+    vanilla_model = VanillaAutoencoder(
+        key=key,
+        label_dim=Settings.LABEL_DIM
+    )
+
     train_data, train_labels = train_set 
 
     # todo move this cast to load_processed_data
@@ -252,7 +258,6 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
       
     train_label_data = jnp.array(train_labels)
     train_label_1h = jax.nn.one_hot(train_label_data, Settings.LABEL_DIM)
-
 
     if validation_set is not None:
         validation_data, validation_labels = validation_set
@@ -268,13 +273,24 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
     )
     opt_state = optimizer.init(eqx.filter(model, eqx.is_inexact_array))
 
+    vanilla_optimizer = optax.chain(
+        optax.clip_by_global_norm(1.0),  # Clip gradients above a certain norm
+        optax.adam(lr_schedule)
+    )
+    vanilla_opt_state = optimizer.init(eqx.filter(vanilla_model, eqx.is_inexact_array))
+
     VAL_INTERVAL = 50
+
     train_losses = []
+    vanilla_train_losses = []
+
     val_losses = []
+    vanilla_val_losses = []
 
     # Training loop
     for epoch in range(num_epochs):
         epoch_loss = 0
+        vanilla_epoch_loss = 0
 
         kl_weight = cyclical_annealing(epoch)
 
@@ -307,13 +323,19 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
                 batch_loss, model, opt_state = train_step(model, batch, labels, optimizer, opt_state, key=key, VAE=VAE, kl_weight=kl_weight)
             else:
                 batch_loss, model, opt_state = train_step(model, batch, labels, optimizer, opt_state)
+                # v for vanilla
+                v_batch_loss, vanilla_model, vanilla_opt_state = train_step(vanilla_model, batch, labels, vanilla_optimizer, vanilla_opt_state)
 
             epoch_loss += batch_loss
+            vanilla_epoch_loss += v_batch_loss
 
         # Compute average loss for the epoch and record it
         epoch_loss /= epoch_counter
+        vanilla_epoch_loss /= epoch_counter
         train_losses.append(epoch_loss)
-        print(f"Epoch {epoch + 1}, Loss: {epoch_loss}, KL_Weight: {kl_weight}")
+        vanilla_train_losses.append(vanilla_epoch_loss)
+
+        print(f"Epoch {epoch + 1}, Loss: {epoch_loss}, KL_Weight: {kl_weight}, Vanilla Loss: {vanilla_epoch_loss}")
 
         # Calculate and record test loss every VAL_INTERVAL epochs
         if (validation_set is not None) and (epoch + 1) % VAL_INTERVAL == 0:
@@ -321,17 +343,22 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
                 test_loss = vae_loss_fn(model, validation_data, validation_label_1h, key=key, kl_weight=kl_weight)
             else:
                 test_loss = loss_fn(model, validation_data, validation_label_1h)
+                vanilla_test_loss = loss_fn(vanilla_model, validation_data, validation_label_1h)
 
             val_losses.append(test_loss)
+            vanilla_val_losses.append(vanilla_test_loss)
+
             print(f"Validation Loss at Epoch {epoch + 1}: {test_loss}")
 
     # Plot training and test loss
     plt.figure(figsize=(10, 5))
-    plt.plot(range(1, num_epochs + 1), train_losses, label="Training Loss")
+    plt.plot(range(1, num_epochs + 1), train_losses, label="HAE MSE")
+    plt.plot(range(1, num_epochs + 1), vanilla_train_losses, label= "Vanilla AE MSE")
 
     if(validation_set is not None):
-        plt.plot(range(1, num_epochs + 1, VAL_INTERVAL), val_losses, label="Test Loss", marker='o')
-        
+        plt.plot(range(1, num_epochs + 1, VAL_INTERVAL), val_losses, label="HAE Validation Loss", marker='o')
+        plt.plot(range(1, num_epochs + 1, VAL_INTERVAL), vanilla_val_losses, label="Vanilla AE Validation Loss", marker='o')
+
     plt.xlabel("Epoch")
     plt.ylabel("Loss")
     plt.legend()

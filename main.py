@@ -15,21 +15,20 @@ from Settings import Settings
 # epic_start()
 #%% train (V)AE
 
-VAE = True
+VAE = False
 label_dict = Settings.LABEL_DICT
-
 
 mesh_labels = ["Potions"]
 digit_labels = [label_dict[label] for label in mesh_labels]
 data, labels = load_processed_data(input_filter=digit_labels)
 
-# train, validation, test = split_data(labels=labels, train_ratio=0.6, val_ratio=0.2, test_ratio=0.2, data=data)
+train, validation, test = split_data(labels=labels, train_ratio=0.6, val_ratio=0.2, test_ratio=0.2, data=data)
 
-train = (data, labels)
+# train = (data, labels)
 
 model = train_auto_encoder(num_epochs=Settings.EPOCH_NUMBER,
                             train_set=train, 
-                            validation_set=None, 
+                            validation_set=validation, 
                             VAE=VAE)
 
 # %% save model

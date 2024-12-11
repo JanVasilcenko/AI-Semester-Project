@@ -13,7 +13,7 @@ processed_data_jax, _ = load_processed_data(input_filter=[1])
 directory = output_folder
 
 for i,filename in enumerate(os.listdir(directory)):
-
+    
     triangles_flat = np.array(processed_data_jax[i])
     triangles = triangles_flat.reshape(-1, 3, 3)
     visualize_triangle_soup(triangles, 'preprocessed.obj')
