@@ -45,9 +45,10 @@ def cyclical_annealing(epoch):
     """
 
     # block kl completely for the first X
-    blocking_epochs = Settings.EPOCH_NUMBER/2
-    if epoch < blocking_epochs:
-        return 0
+    # blocking_epochs = Settings.EPOCH_NUMBER/2
+    # if epoch < blocking_epochs:
+    #     return 0
+    blocking_epochs = 0
 
     cycle_position = ((epoch - blocking_epochs) % CYCLE_LENGTH) / CYCLE_LENGTH
     return MAX_BETA * max(0, (1 - abs(2 * cycle_position - 1)))
@@ -197,7 +198,8 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
         train_losses.append(epoch_loss)
         vanilla_train_losses.append(vanilla_epoch_loss)
 
-        print(f"Epoch {epoch + 1}, Loss: {epoch_loss}, KL_Weight: {kl_weight}, Vanilla Loss: {vanilla_epoch_loss}")
+        if epoch % 10 == 0:
+            print(f"Epoch {epoch + 1}, Loss: {epoch_loss}, KL_Weight: {kl_weight}, Vanilla Loss: {vanilla_epoch_loss}")
 
         # Calculate and record test loss every VAL_INTERVAL epochs
         if (validation_set is not None) and (epoch + 1) % VAL_INTERVAL == 0:
@@ -212,7 +214,7 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
             val_losses.append(test_loss)
             vanilla_val_losses.append(vanilla_test_loss)
 
-            print(f"Validation Loss at Epoch {epoch + 1}: {test_loss}")
+            print(f"Validation Loss at Epoch {epoch + 1}: {test_loss} Vanilla Validation Loss: {vanilla_test_loss}")
 
     # Plot training and test loss
     plt.figure(figsize=(10, 5))
