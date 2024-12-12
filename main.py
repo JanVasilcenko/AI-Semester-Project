@@ -8,6 +8,7 @@ import numpy as np
 import jax.numpy as jnp
 from Metrics import evaluate_model
 from Settings import Settings
+from Augmentation import get_augmented_data
 
 # epic_start()
 #%% train (V)AE
@@ -15,21 +16,22 @@ from Settings import Settings
 VAE = True
 label_dict = Settings.LABEL_DICT
 
-mesh_labels = ["Tree"]
+mesh_labels = ["Chairs"]
 digit_labels = [label_dict[label] for label in mesh_labels]
-data, labels = load_processed_data(input_filter=None)
+data, labels = load_processed_data(input_filter=digit_labels)
+data, labels = get_augmented_data(data, labels)
+
+print("Starting training on ", mesh_labels[0], " data shape: ", data.shape)
 
 train, validation, test = split_data(labels=labels, train_ratio=0.6, val_ratio=0.2, test_ratio=0.2, data=data)
 
 # train = (data, labels)
-
 model, vanilla_model = train_auto_encoder(num_epochs=Settings.EPOCH_NUMBER,
-                            train_set=train, 
+                            train_set=train,
                             validation_set=validation, 
                             VAE=VAE)
 
 # %% save model
-
 prefix = "VAE" if VAE else "AE"
 model_name = prefix + "_model" + "_".join(mesh_labels)
 save_model(model, model_name)
@@ -47,7 +49,7 @@ print("---")
 print("---")
 
 print("EVALUATING MODEL ON TEST DATA")
-print("Hierarchical")   
+print("Hierarchical")
 evaluate_model(model, test, Settings.LATENT_DIM, VAE)
 print("---")
 

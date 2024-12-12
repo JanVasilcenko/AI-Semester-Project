@@ -16,7 +16,6 @@ from VanillaWAE import VanillaWassersteinAutoencoder as VWAE
 from VisualizeOBJ import visualize_triangle_soup
 from preprocessing import load_processed_data, process_folder
 from LossUtils import mse_loss, mmd_loss, latent_l2_penalty
-from Augmentation import get_augmented_data
 from Utils import one_hot
 from Settings import Settings
 from optax import cosine_decay_schedule
@@ -115,8 +114,6 @@ def train_fn(train_set, validation_set, model, num_epochs, key, VAE=False):
 
     # todo move this cast to load_processed_data
     train_data = jnp.array(train_data)
-    # get train data  + augmented data
-    train_data, train_labels = get_augmented_data(train_data, train_labels)
 
     train_label_data = jnp.array(train_labels)
     train_label_1h = jax.nn.one_hot(train_label_data, Settings.LABEL_DIM)
