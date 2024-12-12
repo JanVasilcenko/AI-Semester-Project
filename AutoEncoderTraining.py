@@ -27,7 +27,7 @@ NUMBER_BINS = 256
 alpha = 0.3
 beta = 0.3
 GROUPS = Settings.TRIANGLE_TARGET_COUNT
-CYCLE_LENGTH = 50  # Number of epochs per cycle
+CYCLE_LENGTH = 75  # Number of epochs per cycle
 MAX_BETA = Settings.MAX_BETA  # Maximum KL weight
 
 def reparameterize(mu, log_var, key):
