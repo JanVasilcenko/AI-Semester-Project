@@ -25,7 +25,7 @@ class MLP(eqx.Module):
     layers: list
     dropout: float
 
-    def __init__(self, dims, key, dropout = 0.00):
+    def __init__(self, dims, key, dropout = Settings.DROPOUT_RATE):
         keys = random.split(key, len(dims) - 1)
         self.layers = [
             eqx.nn.Linear(in_dim, out_dim, key=k)
@@ -36,11 +36,16 @@ class MLP(eqx.Module):
     def __call__(self, x, activation_fn=jax.nn.tanh):
         for i, layer in enumerate(self.layers[:-1]):
             
-            nn.BatchNorm()(x)
             if activation_fn is not None:
                 x = activation_fn(layer(x))
+            else:
+                x = layer(x)
             x = nn.Dropout(self.dropout, key = key)(x)
-        x = self.layers[-1](x)
+
+        if activation_fn is not None:
+            x = activation_fn(self.layers[-1](x))
+        else:
+            x = self.layers[-1](x)
         return x
 
 class EncoderLayer(eqx.Module):
@@ -91,6 +96,7 @@ class Encoder(eqx.Module):
             # Process subsequent layers without labels
             for layer in self.layers:
                 debug("Before grouping: ", x_sample.shape)
+                # GREEDY GROUPING
                 x_sample = layer.func(x_sample)
                 debug("After grouping: ", x_sample.shape)
                 x_sample = vmap(layer.mlp)(x_sample)
@@ -196,9 +202,6 @@ class Autoencoder(eqx.Module):
         encoded = self.encoder(x, labels)
         decoded = self.decoder(encoded, labels)
         return decoded
-    
-    def get_GAN_traindata(self, x, labels):
-        return self.encoder.get_GAN_traindata(x, labels)
 
 def chamfer_distance(points1, points2):
         # Compute pairwise distances

@@ -7,7 +7,6 @@ def debug(message):
         print(message)
 
 class Settings:
-    LEARNING_RATE = 0.0005
     TRIANGLE_TARGET_COUNT = 64*2
     LABEL_DICT = {}
     LABEL_DIM = -1
@@ -16,27 +15,31 @@ class Settings:
 
     START_LEARNING_RATE = 0.01
     END_LEARNING_RATE = 0.0001
-    MAX_BETA = 0.1
-    L2_PENALTY_WEIGHT = 0.0001
-    LAMBDA_REG = 0.00025
-    EPOCH_NUMBER = 300
+    MAX_BETA = 1
+    L2_PENALTY_WEIGHT = 0.001
+    LAMBDA_REG = 0.0025
+    EPOCH_NUMBER = 1000
+    DROPOUT_RATE = 0.05
+    BATCH_SIZE = 32
 
+    VANILLA_HIDDEM_DIM = 724
 
-    hidden_size_1 = 256
-    hidden_size_2 = 256*2
-    hidden_size_3 = 512*4
-    hidden_size_4 = 512*4
-    hidden_size_5 = 512*8
-    hidden_size_6 = 512*4
-    hidden_size_7 = 4096
+    hidden_size_1 = 512
+    hidden_size_2 = 512
+    hidden_size_3 = 512
+    hidden_size_4 = 512
+    hidden_size_5 = 512
+    hidden_size_6 = 512
+    hidden_size_7 = 128
 
     LATENT_DIM = hidden_size_7
 
     DIMENSIONS = {
     "ENCODER_INPUT_DIMS": [18, hidden_size_1 * 2, hidden_size_2 * 2, hidden_size_3 * 2, hidden_size_4 * 2, hidden_size_5 * 2, hidden_size_6 * 2],
     "ENCODER_OUTPUT_DIMS": [hidden_size_1, hidden_size_2, hidden_size_3, hidden_size_4, hidden_size_5, hidden_size_6, hidden_size_7],
-    "DECODER_INPUT_DIMS": [hidden_size_7, (int)(hidden_size_7/2), (int)(hidden_size_6/2), (int)(hidden_size_5/2), (int)(hidden_size_4/2), (int)(hidden_size_3/2), (int)(hidden_size_2/2)],
-    "DECODER_OUTPUT_DIMS": [hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2, 18]
+
+    "DECODER_INPUT_DIMS": [hidden_size_7, hidden_size_7, hidden_size_6, hidden_size_5, hidden_size_4, hidden_size_3, hidden_size_2],
+    "DECODER_OUTPUT_DIMS": [hidden_size_7 * 2, hidden_size_6 * 2, hidden_size_5 * 2, hidden_size_4 * 2, hidden_size_3 * 2, hidden_size_2 * 2, 18]
     }
 
     @staticmethod
